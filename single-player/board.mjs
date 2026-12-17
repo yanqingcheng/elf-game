@@ -63,7 +63,7 @@ export function createBoard(canvas, sprites, stations) {
   const ice = floor(canvas)
   function icon(sheet, index, x, y, size, flip = false, rotation = 0) {
     const columns = sheet === sprites ? 3 : 2
-    const cell = sheet.width / columns
+    const cell = sheet.naturalWidth / columns
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(rotation)
@@ -94,13 +94,17 @@ export function createBoard(canvas, sprites, stations) {
   }
 
   let previousTime = -Infinity
+  let carried
   const effects = new Map()
   return function draw(view, frame, events = []) {
     const { elf, target, throwZone, gifts, sleigh } = view
     const { ms, period, pulse, lead } = frame
-    if (ms < previousTime) effects.clear()
+    if (ms < previousTime) {
+      effects.clear()
+      carried = null
+    }
     previousTime = ms
-    for (const event of events) effects.set(event.type, { ...event, start: ms })
+    for (const event of events) effects.set(event.type, { ...event, start: ms, carried })
     const progress = (type, duration) => Math.min(1, (ms - (effects.get(type)?.start ?? -Infinity)) / duration)
     const light = Math.max(lead, pulse)
     ctx.drawImage(ice, 0, 0)
@@ -136,7 +140,9 @@ export function createBoard(canvas, sprites, stations) {
         ctx.strokeStyle = '#fff6ad'
         ctx.stroke()
       } else if (point === BOARD.bay) {
-        const departure = progress('deliver', 570)
+        const delivery = effects.get('deliver')
+        const load = progress('deliver', 175)
+        const departure = delivery ? Math.min(1, Math.max(0, (ms - delivery.start - 175) / 440)) : 1
         tile(ctx, x, y, 15, '#19466a')
         icon(stations, 3, x, y, 164)
         if (sleigh || departure < 1) {
@@ -144,8 +150,13 @@ export function createBoard(canvas, sprites, stations) {
           const lift = sleigh ? (1 - arrival) ** 2 : departure ** 2
           icon(sprites, sprite.sleigh, x + lift * 110, y + 20 - lift * 195 - pulse * 6, 150)
         }
+        if (load < 1 && delivery.carried) {
+          const parcel = delivery.carried
+          icon(sprites, parcel.art, parcel.x + (x - parcel.x) * load,
+            parcel.y + (y - parcel.y) * load, 102 - 58 * load)
+        }
         if (view.score && departure > .4) icon(sprites, sprite.bell, x, y + 18, 89, false, pulse * .25)
-        burst(x, y, departure)
+        if (load === 1) burst(x, y, departure)
       } else {
         icon(stations, point.paper === 'red' ? 0 : 1, x, y - 5, 165)
       }
@@ -179,22 +190,25 @@ export function createBoard(canvas, sprites, stations) {
     shadow(x, y + 59, 56 - hop * 15)
     icon(sprites, sprite[elf.facing], x, y - lift, 156, elf.facing === 'left', hop * .13)
 
+    carried = null
     if (elf.held) {
       const pickup = progress('pickup', 180)
       const turn = Math.min(progress('wrap', 260), progress('unwrap', 260))
-      const gx = x + (elf.facing === 'up' || elf.y === 0 ? (elf.x < 3 ? 65 : -65) : 0)
+      const side = elf.x === 0 ? 1 : elf.x === BOARD.width - 1 ? -1 : -dx || 1
+      const gx = x + (elf.facing === 'up' || elf.y === 0 ? side * 65 : 0)
       const gy = Math.max(50, y - lift - 99)
       const scale = 102 + Math.sin(turn * Math.PI) * 27
-      icon(sprites, giftArt(elf.held), tx + (gx - tx) * pickup, ty + (gy - ty) * pickup,
-        scale, false, bump * .3)
+      carried = { x: tx + (gx - tx) * pickup, y: ty + (gy - ty) * pickup, art: giftArt(elf.held) }
+      icon(sprites, carried.art, carried.x, carried.y, scale, false, bump * .3)
       burst(gx, gy, turn)
     }
     if (airborne) {
       const { from, to } = thrown
-      const gx = center(from.x + (to.x - from.x) * flight)
-      const gy = center(from.y + (to.y - from.y) * flight)
+      const origin = thrown.carried ?? { x: center(from.x), y: center(from.y) - 99 }
+      const gx = origin.x + (center(to.x) - origin.x) * flight
+      const gy = origin.y + (center(to.y) - origin.y) * flight
       shadow(gx, gy + 49, 35)
-      icon(sprites, giftArt(airborne), gx, Math.max(58, gy - 99 * (1 - flight) - 140 * Math.sin(flight * Math.PI)),
+      icon(sprites, giftArt(airborne), gx, Math.max(58, gy - 140 * Math.sin(flight * Math.PI)),
         114, false, Math.PI * 2 * flight)
     }
   }

@@ -7,14 +7,14 @@ The first playable target is [one delivery in 24 seconds](SPEC.md#build-order).
 
 | Where | Current state | Next |
 | --- | --- | --- |
-| [Single player](single-player/) | In progress | Touch and keyboard play from start to restart, using local art and audio |
+| [Single player](single-player/) | Playable short round | Check timing and controls on a phone |
 | [Shared rules](shared/) | [Winning run](shared/win.json), supply, throws and recovery in Node | Compare each beat on a room server |
 | [Multiplayer](multiplayer/) | Separate strand | Two elves on the same fixture, then compare the replay on the room server |
 | [Music](music/) | Short score and [beat offsets](music/timing.mjs) available | Audio clock and mix in `single-player/rhythm/` |
 
 Run `node --test shared/rules.test.mjs single-player/rhythm/rhythm.test.mjs` with Node 22 from the repository root.
 There is no install step. The test takes a bear, wraps it, waits for the
-order and earns exactly one bell. The browser UI is still in progress.
+order and earns exactly one bell. Try the same run in the [browser](single-player/README.md).
 
 ## How the pieces meet
 
