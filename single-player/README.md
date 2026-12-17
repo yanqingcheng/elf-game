@@ -1,8 +1,16 @@
 # Play solo
 
 Wrap a toy before the sleigh tells you what it wants. A fast delivery earns
-another order if there's time to fill it. The short round lasts 24 seconds
-after the opening count and pays up to three bells.
+another order if there's time to fill it. Both levels work offline after loading.
+
+| Level | Music and board | Progression |
+| --- | --- | --- |
+| 1 · Tutorial | Short score, 24 seconds, 5 × 6 tiles | The recording route uses seed 1. Replay it or continue after any score. |
+| 2 · Full shift | Five-part score, 2 min 20.8 s, 7 × 9 tiles | Four toys, four papers and two alternating arches. Each new shift draws a seed. |
+
+Each level begins with three extra knocks. Best scores are separate per
+level in the current tab. Finishing the tutorial also puts Level 2 on the
+title screen. For development, [show both levels](http://127.0.0.1:8000/single-player/?level=2).
 
 From the repository root, run `python3 -m http.server 8000 --bind 127.0.0.1`
 and open [Play solo](http://127.0.0.1:8000/single-player/). No install or
@@ -10,7 +18,7 @@ music bounce is needed. To publish only the game, run `node single-player/pack.m
 with Node 22 and serve the contents of `single-player/dist/` as a static
 directory. Keep its subdirectories intact. Rebuild after changing source files.
 
-## First delivery
+## Demo route
 
 Try [seed 1](http://127.0.0.1:8000/single-player/?seed=1). Tap as the two
 lights meet. Skipping a beat is fine. The arrows step or turn toward a solid
@@ -20,7 +28,13 @@ object. The gold square shows where your next action will land.
 2. Wait at the arch. Three faster knocks follow the warning. Read the
    picture ticket when the sleigh lands, then load the bear.
 3. Stay nearby for the next order. The ticket disappears when you walk away.
-   Leave out the seed for a fresh draw each time you play.
+   For a short recording, stop at the tutorial result. The full shift
+   starts only when you press **Level 2**.
+
+The tutorial always starts on seed 1 unless overridden. A `?seed=1`
+link also pins the second level. For a multiplayer demo keep the short
+beat map. See the [room handoff](../MULTIPLAYER.md) and use the base
+fixture to compare single-seat behaviour.
 
 Use the on-screen buttons or arrow keys. Space takes, places, wraps or loads.
 U unwraps the gift in hand. F throws onto one of the dotted floor circles.
@@ -37,7 +51,8 @@ node --test shared/*.test.mjs music/*.test.mjs single-player/*.test.mjs single-p
 | Replay | Rules | Expected outcome on zero-based beats |
 | --- | --- | --- |
 | [Base fixture](../shared/win.json) | [rules.mjs](../shared/rules.mjs) | London on 20. Use this to compare single-seat room simulation. |
-| [Solo fixture](../shared/dispatch.json) | [dispatch.mjs](../shared/dispatch.mjs) | London on 20, Oslo on 33, Paris on 45. Score 3 after beat 47. |
+| [Tutorial](../shared/dispatch.json) | [dispatch.mjs](../shared/dispatch.mjs) | London on 20, Oslo on 33, Paris on 45. Score 3 after beat 47. |
+| [Full shift](../shared/full.json) | [full.mjs](../shared/full.mjs) | First sleigh on 96, first bell on 98 and tenth bell on the final beat, 319. |
 
 Try a wrong load by wrapping the bear in blue. The sleigh should refuse
 the gift and leave it in hand. Unwrap, go down, face left, wrap, go up and
@@ -59,11 +74,12 @@ your session best stays and the count restarts. See the
 - Timing and blocked-action feedback now stays up for 1.35 seconds or until
   the next action. Turning toward a gift, bench or arch confirms what you face.
 
-**Checked in Chromium** with touch emulation and keyboard, including a
-three-bell round, wrong-paper recovery, a muted round, an offline restart,
+**Checked in Chromium** with touch emulation and keyboard, including an offline
+three-bell tutorial followed by a ten-bell full shift on the real audio clock,
+wrong-paper recovery, a muted round, an offline restart,
 and compact portrait and landscape layouts. The fresh-player runs used a
 paused clock between actions and no sound.
 
 **Still open** on a real phone are speaker sync, tap feel at 150 bpm and
-one-thumb reach. The full score exists in [music](../music/). The larger
-board, full-length solo game and networked rooms are separate work.
+one-thumb reach. The full workshop fits on one screen. A scrolling warehouse,
+minimap and simultaneous active bays are outside this version.

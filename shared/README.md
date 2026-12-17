@@ -50,13 +50,17 @@ keeps the gift.
 
 - [rules.mjs](rules.mjs) keeps the original [one-bell fixture](win.json)
   for comparing each beat with a single-seat room.
-- [dispatch.mjs](dispatch.mjs) is the live solo variant. Its
+- [dispatch.mjs](dispatch.mjs) is the tutorial. Its
   [three-bell fixture](dispatch.json) uses the same controls and clock.
   The public `incomingSleigh` flag signals a two-beat gap after a delivery.
   The next order stays private until the new sleigh arrives and the elf is
   beside the bay. See [solo trials](../single-player/README.md#short-round-trials).
+- [full.mjs](full.mjs) uses the same actions over 320 beats. Its
+  [full replay](full.json) ships ten orders. One arch is active at a time.
+  Use `view.sleigh.bay` to find it without revealing the order. Allow four
+  spare beats for the route when deciding whether to send another sleigh.
 - [coop.mjs](coop.mjs) adds seats, handoffs and collision rules for the
   [room strand](../multiplayer/). Its single-seat path uses the base fixture.
 
 Match the replay version to its module. Run `node --test shared/*.test.mjs`
-to exercise all three.
+to exercise all four.
