@@ -110,11 +110,6 @@ $('advance').onclick = () => change('skip')
 $('disconnect').onclick = () => change('disconnect')
 $('queue').onclick = () => change($('queue').dataset.action)
 $('join').onclick = () => change($('join').dataset.action)
-window.addEventListener('keydown', event => {
-  if (!scene || paused || panel.open || $('floor').hidden || !event.key.startsWith('Arrow')) return
-  event.preventDefault()
-  scene.step(event.key)
-})
 
 function transition(view) {
   const { state, result } = view
@@ -236,7 +231,7 @@ function frame(time) {
   }
   if (!busy) {
     if (now() >= hintUntil) {
-      $('hint').textContent = matchMedia('(pointer: coarse)').matches ? 'Tap to walk · Map to explore' : 'Click to walk · Arrows to move'
+      $('hint').textContent = matchMedia('(pointer: coarse)').matches ? 'Tap to walk · Map to explore' : 'Click to walk · WASD or arrows'
       hintUntil = Infinity
     }
     scene.draw(time, player.outfit, band.mouth(), reduced.matches, room, current)

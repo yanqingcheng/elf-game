@@ -1,4 +1,4 @@
-import { arrivals, clamp, floorPoint, landmarks, normalise, position, side, spawn } from './plaza.mjs'
+import { arrivals, clamp, floorPoint, landmarks, moveOnFloor, normalise, position, side, spawn } from './plaza.mjs'
 
 // Each row has a different baseline. Anchor the feet and the centre of the
 // face, leaving room behind a walking sprite for the flying scarf.
@@ -29,16 +29,12 @@ function walk(actor, dt, speed) {
   if (distance > 0) {
     actor.facing = Math.abs(dx) > Math.abs(dy) ? 1 : dy < 0 ? 2 : 0
     actor.flip = actor.facing === 1 && dx < 0
-    actor.x += dx * travel / distance
-    actor.y += dy * travel / distance
+    const point = moveOnFloor(actor, dx * travel / distance, dy * travel / distance)
+    actor.x = point.x
+    actor.y = point.y
     actor.distance += travel
   }
-  const legal = floorPoint(actor.x, actor.y)
-  if (legal.y !== actor.y) {
-    // Pass below the tree and the stall before walking into a corner.
-    actor.x = clamp(actor.x, 590, 2410)
-  }
-  if (distance <= travel) {
+  if (distance <= travel && Math.hypot(actor.x - x, actor.y - y) < .01) {
     actor.target = null
     return spot
   }
@@ -107,10 +103,33 @@ export async function lodge(floor, interact) {
     go(x, y)
   }
 
-  function step(key) {
+  const held = new Map()
+  const directions = new Map([
+    ['ArrowLeft', [-1, 0]], ['ArrowRight', [1, 0]], ['ArrowUp', [0, -1]], ['ArrowDown', [0, 1]],
+    ['a', [-1, 0]], ['d', [1, 0]], ['w', [0, -1]], ['s', [0, 1]],
+  ])
+  const keyOf = e => e.key.length === 1 ? e.key.toLowerCase() : e.key
+  window.addEventListener('keydown', event => {
+    const key = keyOf(event)
+    if (!directions.has(key) || event.altKey || event.ctrlKey || event.metaKey ||
+        floor.hidden || document.querySelector('dialog[open]')) return
+    event.preventDefault()
+    if (event.repeat) return
     closeMap()
-    const [dx, dy] = { ArrowLeft: [-155, 0], ArrowRight: [155, 0], ArrowUp: [0, -155], ArrowDown: [0, 155] }[key]
-    go(me.x + dx, me.y + dy)
+    held.set(key, directions.get(key))
+    steer()
+  })
+  window.addEventListener('keyup', event => held.delete(keyOf(event)))
+  window.addEventListener('blur', () => held.clear())
+  document.addEventListener('pointerdown', () => held.clear())
+
+  function steer() {
+    if (!held.size) return
+    let x = 0, y = 0
+    for (const [dx, dy] of held.values()) { x += dx; y += dy }
+    const d = Math.hypot(x, y) || 1
+    const to = moveOnFloor(me, x * 68 / d, y * 68 / d)
+    go(to.x, to.y)
   }
 
   function sync(view) {
@@ -228,6 +247,7 @@ export async function lodge(floor, interact) {
   function draw(ms, outfit, mouth, reduced, room, view) {
     const dt = Math.min(60, ms - previous)
     previous = ms
+    steer()
     const spot = walk(me, dt, 1.04)
     if (spot) {
       if (spot === 'tree') jingled = ms
@@ -288,9 +308,10 @@ export async function lodge(floor, interact) {
   }
 
   return {
-    draw, step, me, sync,
+    draw, me, sync,
     reset() {
       closeMap()
+      held.clear()
       Object.assign(me, elf(1500, 1530))
       moved = false
       self = null

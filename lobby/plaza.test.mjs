@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { arrivals, floorPoint, normalise, position, spawn } from './plaza.mjs'
+import { arrivals, floorPoint, landmarks, moveOnFloor, normalise, position, spawn } from './plaza.mjs'
 
 test('100 simultaneous arrivals have separate, walkable spawn points', () => {
   const people = Array.from({length: 100}, (_, i) => ({id:'elf'+i}))
@@ -21,4 +21,22 @@ test('a late arrival avoids an idle elf, even if the other elf is first to leave
   const [x,y] = normalise(spawn(0))
   const batch = arrivals([{ id:'late' }, { id:'another' }, { id:'here', x, y }])
   assert.deepEqual([...batch.values()], [spawn(1), spawn(2)])
+})
+
+test('every landmark is reachable from every spawn with no single-frame jumps', () => {
+  for (let i=0; i<100; i++) {
+    for (const coords of Object.values(landmarks)) {
+      let p = spawn(i)
+      const target = floorPoint(...coords)
+      for (let frame=0; frame<300; frame++) {
+        const dx = target.x - p.x, dy = target.y - p.y
+        if (Math.hypot(dx,dy) < .01) break
+        const k = Math.min(1,16 / Math.hypot(dx,dy))
+        const next = moveOnFloor(p, dx*k, dy*k)
+        assert.ok(Math.hypot(next.x-p.x,next.y-p.y) <= 16.001)
+        p = next
+      }
+      assert.ok(Math.hypot(target.x-p.x,target.y-p.y)<.01, JSON.stringify({i,p,target}))
+    }
+  }
 })

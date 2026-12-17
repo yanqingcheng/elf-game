@@ -10,6 +10,13 @@ export function floorPoint(x, y) {
   return { x, y: clamp(y, edge ? 936 : 530, edge ? 2340 : 2540) }
 }
 
+// Slide along the blocked corners without jumping across the tree or tailor.
+export function moveOnFloor(from, dx, dy) {
+  const x = from.x + dx, y = from.y + dy
+  if (from.y < 936 || from.y > 2340) return floorPoint(clamp(x, 590, 2410), y)
+  return floorPoint(x, y)
+}
+
 export function normalise({ x, y }) {
   return [Math.round((x - 294) / 2412 * 1000) / 1000, Math.round((y - 530) / 2010 * 1000) / 1000]
 }
