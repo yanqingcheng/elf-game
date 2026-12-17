@@ -1,6 +1,29 @@
 import * as tutorial from '../shared/dispatch.mjs'
 import { response } from './guidance.mjs'
 
+// Seed 1's two deliveries, spaced out so a newcomer can follow each gesture.
+// Run through the normal reducer, including every idle beat on slow frames.
+export function createExample() {
+  const round = createRound(1)
+  const moves = [
+    [1,'use'], [3,'up'], [5,'up'], [7,'left'], [9,'use'], [11,'up'],
+    [18,'use'], [22,'down'], [24,'down'], [26,'right'], [28,'down'],
+    [30,'use'], [32,'up'], [34,'use'], [36,'left'], [38,'up'], [40,'up'], [44,'use'],
+  ]
+  let index = 0
+  return {
+    frame(clock) {
+      let gesture
+      while (index < moves.length && moves[index][0] <= clock.beat) {
+        const [beat, action] = moves[index++]
+        const reply = round.act(beat, action)
+        gesture = { action, text: reply.text }
+      }
+      return { ...round.frame(clock), gesture }
+    },
+  }
+}
+
 // Keep late taps possible until the window closes. Only an arrival can be
 // announced before the action. Supply and the final score depend on that tap.
 export function createRound(seed, rules = tutorial) {

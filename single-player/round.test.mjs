@@ -1,7 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createRound } from './round.mjs'
+import { createRound, createExample } from './round.mjs'
 import { frameAt } from './rhythm/timeline.mjs'
+
+test('the example earns both bells through normal actions even across dropped frames', () => {
+  for (const interval of [16, 733, 24000]) {
+    const game = createExample()
+    let bells = 0
+    for (let ms = 0; ms <= 24000; ms = Math.min(ms + interval, 24000)) {
+      const { view, events } = game.frame(frameAt(ms))
+      bells += events.filter(e => e.type === 'deliver').length
+      if (ms === 24000) {
+        assert.equal(view.score, 2)
+        assert.equal(bells, 2)
+        break
+      }
+    }
+  }
+})
 
 test('the landing appears once at contact, while a late loading tap still works', () => {
   const round = createRound(1)
