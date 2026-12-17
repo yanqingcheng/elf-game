@@ -20,3 +20,4 @@ button:disabled{opacity:.65;cursor:default}
 #plaza{width:100%;height:100dvh;display:block;border:0}
 #exitLodge{position:fixed;bottom:4px;right:4px;font-size:13px;padding:4px 10px}
 #home .hero{max-width:min(82vw,36dvh)}
+#game .controls button[data-buffered]{outline:3px solid #ffdf75;outline-offset:1px;box-shadow:inset 0 0 0 3px #ffcf56,0 0 14px #ffbe3faa;filter:brightness(1.22)}

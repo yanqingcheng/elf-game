@@ -1,6 +1,7 @@
+import { beatInput } from './input.mjs'
 import { frameAt } from '../../single-player/rhythm/timeline.mjs'
 import { controls, describe, mission, paperName, response } from '../../single-player/guidance.mjs'
-import { beats, cueTiming, estimate, judge, timing } from '../time.mjs'
+import { beats, cueTiming, estimate, timing } from '../time.mjs'
 import { soundtrack } from './audio.mjs'
 import { crew } from './crew.mjs'
 
@@ -9,7 +10,7 @@ const set = (id, text) => { if ($(id).textContent !== String(text)) $(id).textCo
 const keys = { arrowleft:'left',arrowright:'right',arrowup:'up',arrowdown:'down',' ':'use',f:'throw',u:'unwrap' }
 const sound = soundtrack()
 const endpoint = location.protocol === 'https:' ? 'wss://shipmas-coop.vercel.app/api/ws' : 'ws://' + location.host + '/api/ws'
-let ws, me, state, clock, draw, playing, ping, animation, used = -1, until = 0, resynced
+let ws, me, state, clock, draw, playing, ping, animation, input, until = 0, resynced
 let reconnects = 0, errors = 0, misses = 0, local = [], remote = []
 let room = location.hash.slice(1)
 let audience = false, lastLodge, queued = false
@@ -60,10 +61,12 @@ function waiting() {
   $('begin').hidden = !host
   $('begin').disabled = !ready
   set('note',!clock ? 'Tuning the bells…' : online < 2 ? 'Send the invite to a friend.' :
-    !ready ? 'Waiting for everyone to get ready…' : host ? 'All ready! Tap as the lights meet.' : 'Ready! Waiting for the host.')
+    !ready ? 'Waiting for everyone to get ready…' : host ? 'All ready! Tap anytime during play.' : 'Ready! Waiting for the host.')
   stats()
 }
 function stop() {
+  input?.clear()
+  input = null
   playing = null
   cancelAnimationFrame(animation)
   sound.stop()
@@ -150,7 +153,7 @@ function connect() {
     if (m.type === 'reject' && m.run === playing) {
       errors++
       draw.confirm(state.view)
-      flash('Missed · '+m.reason,true)
+      if (!input.reject(m.beat, m.reason, elapsed())) flash('Missed · '+m.reason,true)
     }
     if (m.type === 'error') {
       failed = true
@@ -184,7 +187,7 @@ function refresh() {
     stop()
     show('game')
     playing = run.id
-    used = -1
+    input = beatInput({ timing, beats, length:run.length }, submitTap, showBuffered)
     local = []
     remote = []
     errors = misses = until = 0
@@ -194,7 +197,11 @@ function refresh() {
     animation = requestAnimationFrame(tick)
   }
   draw.confirm(view, events)
-  for (const input of state.pending) draw.predict(input)
+  input.confirm(view.beat)
+  for (const intent of state.pending) {
+    if (intent.seat === me.seat) input.confirm(intent.beat)
+    draw.predict(intent)
+  }
   const hint = controls(view)
   const {elf, score} = view
   const order = view.sleigh?.order
@@ -233,7 +240,8 @@ function flash(text,miss=false) {
 }
 function tick() {
   const ms = elapsed()
-  const frame = frameAt(ms, { ...cueTiming(ms), usedBeat: used })
+  input.advance(ms)
+  const frame = frameAt(ms, { ...cueTiming(ms), usedBeat: input.used })
   if (frame.phase === 'finish' && state.view.phase === 'finished') {
     stop()
     if (audience) return
@@ -256,23 +264,26 @@ function tick() {
   if (performance.now()>until-475) delete $('lights').dataset.flash
   if (performance.now()>until) {
     $('feedback').classList.remove('miss')
-    set('feedback',remaining ? 'Tap as the lights meet' : 'Wait for the downbeat')
+    set('feedback',remaining ? 'Tap anytime · One action per beat' : 'Wait for the downbeat')
   }
   draw.draw(frame)
   animation = requestAnimationFrame(tick)
 }
+const buttons = new Map([...document.querySelectorAll('[data-action]')].map(b => [b.dataset.action,b]))
+function showBuffered(action) {
+  for (const [key, button] of buttons) button.toggleAttribute('data-buffered', key === action)
+  if (!action) return
+  const label = action === 'use' ? $('verb').textContent : buttons.get(action).getAttribute('aria-label')
+  flash('Next beat · ' + (label || (action === 'throw' ? 'Throw' : 'Unwrap')))
+}
+function submitTap(intent) {
+  draw.predict({seat:me.seat,action:intent.action})
+  send('tap',{run:playing,...intent})
+  flash('On beat!')
+}
 function tap(action, stamp) {
   if (!playing) return
-  const {beat,error,reason} = judge(stamp+clock.offset-state.run.zero)
-  if (reason === 'frozen') return
-  if (reason || beat <= used) {
-    misses++
-    return flash(reason ? 'Too '+reason : 'One tap per beat',true)
-  }
-  used = beat
-  draw.predict({seat:me.seat,action})
-  send('tap',{run:playing,beat,error,action})
-  flash('On beat!')
+  input.press(action, stamp + clock.offset - state.run.zero)
   requestAnimationFrame(() => local.push(Math.round(performance.now()-stamp)))
 }
 function leave() {
@@ -318,7 +329,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault()
   if (!e.repeat) tap(action,e.timeStamp)
 })
-for (const b of document.querySelectorAll('[data-action]')) {
+for (const b of buttons.values()) {
   b.onpointerdown = e => { if (!e.button) { e.preventDefault(); tap(b.dataset.action,e.timeStamp) } }
   b.onclick = e => { if (!e.detail) tap(b.dataset.action,e.timeStamp) }
 }
