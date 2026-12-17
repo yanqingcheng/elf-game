@@ -6,7 +6,7 @@
 
 - Before each piece of work, look for relevant skills in [`skills/`](skills/README.md)
   and the available agent skills. Read and apply the ones that fit the task.
-- Read [`SPEC.md`](SPEC.md) first—it is the source of truth for game requirements, design, build order, solo release checks, and multiplayer scope (*The Crunch Time Before Christmas*).
+- Read [`SPEC.md`](SPEC.md) first. It is the source of truth for game requirements, design, build order, solo release checks, and multiplayer scope (*The Night Before Shipmas*).
 
 ## Collaboration & Git Workflow
 

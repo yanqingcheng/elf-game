@@ -1,4 +1,4 @@
-# The Crunch Time Before Christmas
+# The Night Before Shipmas
 
 *The elves are rushing to ship, very literally!*
 
@@ -46,7 +46,7 @@ Use a winning replay or record directly from the launch build. Capture a clean p
 | 3–7 s | Cut back to the stocking groove. Two different toys become identical parcels. | “seemed like a good idea at the time.” |
 | 7–10 s | Bells, the in-game warning and three quick count-in pulses. | “THE SLEIGHS ARE COMING” |
 | 10–15 s | Trepak. Race to the bench, wrap correctly and load the final gift. Let the sleigh leave and the bell ring. | Let the game show the result. |
-| 15–18 s | Hold the title over the departing sleigh. | “The Crunch Time Before Christmas” · “Play on GPT Sites” |
+| 15–18 s | Hold the title over the departing sleigh. | “The Night Before Shipmas” · “Play on GPT Sites” |
 
 *Export trial* — 1080 × 1920 portrait MP4, H.264 video and AAC audio. Keep a clean recording in reserve. If editing time evaporates, use one uninterrupted shipping run with the title over the final seconds. Show only mechanics that work in the launch build.
 
@@ -56,7 +56,7 @@ Use a winning replay or record directly from the launch build. Capture a clean p
 >
 > i made a christmas rhythm game where you wrap presents before you know what anyone wants.
 >
-> The Crunch Time Before Christmas 🎁
+> The Night Before Shipmas 🎁
 >
 > [verified GPT Sites play URL]
 

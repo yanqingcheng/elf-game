@@ -1,6 +1,6 @@
-# The Crunch Time Before Christmas
+# The Night Before Shipmas
 
-A rhythm game about wrapping presents before the sleighs tell you what they want.
+A Codex Shipmas rhythm game about wrapping presents before the sleighs tell you what they want.
 The first playable target is [one delivery in 24 seconds](SPEC.md#build-order).
 
 ## Pick up a strand

@@ -1,6 +1,6 @@
 # Some Assembly Required
 
-Music for *The Crunch Time Before Christmas*. New arrangements of Tchaikovsky's [Nutcracker Suite, IIb and IIc](https://sibleydigitalscores.lib.rochester.edu/s/sibley-digital-scores/item/430472), from the celesta and violin lines on pp. 48–49 and 55–56. Every sound is synthesised here. No samples, downloads or package install.
+Music for *The Night Before Shipmas*. New arrangements of Tchaikovsky's [Nutcracker Suite, IIb and IIc](https://sibleydigitalscores.lib.rochester.edu/s/sibley-digital-scores/item/430472), from the celesta and violin lines on pp. 48–49 and 55–56. Every sound is synthesised here. No samples, downloads or package install.
 
 Run `node music/bounce.mjs short` from the repository root. Open `music/out/short/mix.wav` to hear all the parts, or sum `backing.wav`, `chimes.wav` and `brass.wav` at unity. All three start together and include the break. The backing carries the tune and the steps. Chimes add the high celesta and arcade runs. Brass brings in the lower orchestra.
 
