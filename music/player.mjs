@@ -22,9 +22,15 @@ export function giftMix(elf, gifts, radius = 3) {
   return mix
 }
 
+// Render the opening count and the complete short round without an audio device.
+export function renderShort(piece = score('short')) {
+  const lead = 180 / piece.timing.stocking.bpm
+  return renderer(piece, -lead)(lead + piece.duration)
+}
+
 // All audio times here use AudioContext seconds. One gain per part, independent
 // of the number of gifts. Rendering continues behind every closed fader.
-export function createMusic(context, { length = 'short', tempi, destination = context.destination } = {}) {
+export function createMusic(context, { length = 'short', tempi, destination = context.destination, prepared } = {}) {
   const piece = score(length, tempi)
   const faders = {}
   for (const part of piece.parts) {
@@ -67,7 +73,7 @@ export function createMusic(context, { length = 'short', tempi, destination = co
   // The short cut occupies 19.6 MiB as three stereo buffers. Render it once,
   // before choosing the downbeat, so even a blocked tab cannot starve the beat.
   const lead = 180 / piece.timing.stocking.bpm
-  const short = length === 'short' ? buffers(renderer(piece, -lead)(lead + piece.duration)) : null
+  const short = length === 'short' ? buffers(prepared ?? renderShort(piece)) : null
   let zero
   const active = new Set()
   function stop() {

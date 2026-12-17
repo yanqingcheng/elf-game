@@ -1,5 +1,5 @@
 import { rate } from '../../music/kit.mjs'
-import { createMusic } from '../../music/player.mjs'
+import { createMusic, renderShort } from '../../music/player.mjs'
 import { renderer } from '../../music/render.mjs'
 import { frameAt, judgeAt, openingFor } from './timeline.mjs'
 
@@ -14,28 +14,59 @@ export function audibleMs(context, now) {
   return (context.currentTime - (context.baseLatency ?? 0) - (context.outputLatency ?? 0)) * 1000
 }
 
-function shipmentBell(context) {
+function shipmentBell() {
   const events = [
     ['jingle', 60, 0, .48], ['celesta', 79, 0, .36],
     ['celesta', 83, .055, .33], ['celesta', 86, .11, .38],
   ].map(([voice, key, time, volume]) => ({ part: 'bell', voice, key, time, volume, gate: .5, pan: 0 }))
   const duration = .9
   const render = renderer({ events, parts: ['bell'], duration })
-  const [left, right] = render(duration).layers.bell
+  return render(duration).layers.bell
+}
+
+function bellClip(context, [left, right]) {
   const buffer = context.createBuffer(2, left.length, rate)
   buffer.copyToChannel(left, 0)
   buffer.copyToChannel(right, 1)
   return buffer
 }
 
-export function createRhythm({ leadMs = 125, lateMs = 90, delayMs = 0 } = {}) {
-  const timing = { leadMs, lateMs }
+// Use this module as its own worker entry so the static build stays self-contained.
+// Transferring all eight channels gives the main thread ownership without copying.
+if (typeof DedicatedWorkerGlobalScope !== 'undefined' && self.location.href === import.meta.url) {
+  const prepared = renderShort()
+  const bell = shipmentBell()
+  const channels = [...Object.values(prepared.layers).flat(), ...bell]
+  self.postMessage({ prepared, bell }, channels.map(channel => channel.buffer))
+}
+
+function warmScore() {
+  return new Promise(resolve => {
+    const worker = new Worker(import.meta.url, { type: 'module' })
+    const finish = data => {
+      clearTimeout(timeout)
+      worker.terminate()
+      resolve(data)
+    }
+    const timeout = setTimeout(() => finish(null), 15000)
+    worker.onmessage = event => finish(event.data)
+    worker.onmessageerror = worker.onerror = () => finish(null)
+  }).catch(() => null) // Workers blocked or unsupported. Render normally on Play.
+}
+
+export function createRhythm({ leadMs = 125, earlyMs = 90, lateMs = 90, delayMs = 0 } = {}) {
+  const timing = { leadMs, earlyMs, lateMs }
   const tracks = new Map()
   let context, output, music, bellBuffer, ringing
   let muted = false
   let run = 0
   let audio = false
   let zero, elapsed, used, closed
+  let warming
+
+  function prepare() {
+    if (!tracks.has('short')) warming ??= warmScore()
+  }
 
   function stop() {
     run++
@@ -72,8 +103,13 @@ export function createRhythm({ leadMs = 125, lateMs = 90, delayMs = 0 } = {}) {
         output.gain.value = muted ? 0 : 1
         output.connect(context.destination)
       }
-      // Keep the rendered tutorial for replays. Only the active score streams.
-      if (!tracks.has(length)) tracks.set(length, createMusic(context, { length, destination: output }))
+      if (!tracks.has(length)) {
+        const pcm = length === 'short' ? await warming : null
+        if (round !== run) return false
+        tracks.set(length, createMusic(context, { length, destination: output, prepared: pcm?.prepared }))
+        if (pcm) bellBuffer = bellClip(context, pcm.bell)
+        if (length === 'short') warming = null
+      }
       music = tracks.get(length)
       zero = music.start({ countIn: true }) * 1000
     } else {
@@ -122,12 +158,12 @@ export function createRhythm({ leadMs = 125, lateMs = 90, delayMs = 0 } = {}) {
   function bell() {
     if (!audio || muted) return
     ringing?.stop()
-    bellBuffer ??= shipmentBell(context)
+    bellBuffer ??= bellClip(context, shipmentBell())
     ringing = context.createBufferSource()
     ringing.buffer = bellBuffer
     ringing.connect(output)
     ringing.start()
   }
 
-  return { start, stop, frame, judge, setMuted, setGifts, bell }
+  return { prepare, start, stop, frame, judge, setMuted, setGifts, bell }
 }

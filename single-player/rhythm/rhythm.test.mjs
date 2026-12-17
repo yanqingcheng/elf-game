@@ -218,6 +218,8 @@ test('the score follows visible gifts, shares mute with the bell and stops on re
     rhythm.stop()
     delete globalThis.AudioContext
   })
+  // Workers aren't available in Node. Fall back to the original renderer.
+  rhythm.prepare()
   assert.equal(await rhythm.start(), true)
   assert.ok(sources.some(node => node.buffer[0].some(sample => sample !== 0)))
   clock.currentTime = sources[0].at + 1.5
