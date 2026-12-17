@@ -1,8 +1,10 @@
 const phases = {ready:'Get ready', stocking:'Wrapping', shipping:'Shipping', finished:'Complete'}
 
-export function spectator(host, $, stopWalking) {
+const loadBoard = canvas => import('./watch-board.mjs').then(m => m.watchBoard(canvas))
+
+export function spectator(host, $, stopWalking, load = loadBoard) {
   const button = $('spectate'), back = $('back'), screen = $('watch'), board = $('broadcast')
-  let renderer, loading, latest
+  let renderer, loading, latest, failed = false
   const request = active => host.parent.postMessage({type:'spectate', active}, host.location.origin)
 
   function close(notify) {
@@ -22,7 +24,8 @@ export function spectator(host, $, stopWalking) {
     const waiting = frame.phase === 'waiting'
     board.hidden = waiting || !renderer
     $('standby').hidden = !board.hidden
-    $('standbyText').textContent = waiting ? 'No public game yet. The next one will appear here.' : 'Opening the warehouse…'
+    $('standbyText').textContent = failed ? 'Couldn’t load the workshop. Go back and try again.' :
+      waiting ? 'No public game yet. The next one will appear here.' : 'Opening the warehouse…'
     $('watchTitle').textContent = waiting ? 'Spectating' : (frame.length === 'full' ? 'Level 2' : 'Tutorial') + ' · ' + phases[frame.phase]
     $('watchScore').textContent = waiting ? 'Public games only' :
       frame.elves.length + ' elves · ' + frame.bells + (frame.bells === 1 ? ' bell' : ' bells') + ' · 1s delay'
@@ -35,14 +38,16 @@ export function spectator(host, $, stopWalking) {
     $('floor').inert = true
     screen.hidden = false
     back.focus({preventScroll:true})
+    failed = false
     show({phase:'waiting'})
     request(true)
-    loading ??= import('./watch-board.mjs').then(m => m.watchBoard(board)).then(value => {
+    loading ??= load(board).then(value => {
       renderer = value
       if (latest) show(latest)
     }).catch(() => {
       loading = null
-      if (latest) $('standbyText').textContent = 'Couldn’t load the workshop. Close and try again.'
+      failed = true
+      if (latest) show(latest)
     })
   }
   back.onclick = () => close(true)

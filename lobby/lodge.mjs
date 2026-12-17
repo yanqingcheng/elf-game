@@ -323,7 +323,7 @@ export async function lodge(floor, interact, jingle) {
     cameraY = Math.round(clamp(me.y - 695, 0, side - 1250))
     ctx.setTransform(1, 0, 0, 1, -cameraX, -cameraY)
     ctx.drawImage(art, 0, 0, side, side)
-    drawRug(ctx, view.state === 'queued')
+    drawRug(ctx, view.state === 'queued', me)
     piano.draw(ctx, ms, me, reduced, guests)
     shadow(2580, 915, 205)
     icon(1, mouth, 2580, 915, 205)

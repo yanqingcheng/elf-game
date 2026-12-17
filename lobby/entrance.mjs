@@ -9,7 +9,7 @@ export function canJoin({ state, pending, playing }) {
   return (state === 'idle' || state === 'returned') && !pending && !playing
 }
 
-export function drawRug(ctx, queued) {
+export function drawRug(ctx, queued, me) {
   ctx.save()
   ctx.beginPath()
   ctx.roundRect(1320, 510, 360, 88, 24)
@@ -24,6 +24,8 @@ export function drawRug(ctx, queued) {
   ctx.fillStyle = '#fffae5'
   ctx.font = '1000 47px Nunito, sans-serif'
   ctx.textAlign = 'center'
-  ctx.fillText(queued ? '✓ IN LINE' : '↑  JOIN  ↑', 1500, 571)
+  if (onRug(me)) {
+    for (const x of [1376, 1624]) ctx.fillText(queued ? '✓' : '↑', x, 571)
+  } else ctx.fillText(queued ? '✓ IN LINE' : '↑  JOIN  ↑', 1500, 571)
   ctx.restore()
 }
