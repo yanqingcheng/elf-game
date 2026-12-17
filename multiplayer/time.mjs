@@ -7,6 +7,11 @@ export const period = beat => 60000 / (beat < timing.stocking.offsets.length ? t
 export const windowMs = beat => Math.min(90, Math.round(period(beat) * .18))
 export const actions = ['up', 'right', 'down', 'left', 'use', 'throw', 'unwrap']
 
+export function cueTiming(ms) {
+  const radius = windowMs(ms < timing.warning ? 0 : timing.stocking.offsets.length)
+  return { earlyMs: radius, lateMs: radius }
+}
+
 export function judge(ms) {
   if (ms < 0 || ms >= timing.shipping.end || (ms >= timing.warning && ms < timing.shipping.start)) {
     return { reason: 'frozen' }

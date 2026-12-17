@@ -1,6 +1,6 @@
 import { frameAt } from '../../single-player/rhythm/timeline.mjs'
 import { controls, describe, mission, paperName, response } from '../../single-player/guidance.mjs'
-import { beats, estimate, judge, timing } from '../time.mjs'
+import { beats, cueTiming, estimate, judge, timing } from '../time.mjs'
 import { soundtrack } from './audio.mjs'
 import { crew } from './crew.mjs'
 
@@ -222,7 +222,7 @@ function flash(text,miss=false) {
 }
 function tick() {
   const ms = elapsed()
-  const frame = frameAt(ms,{usedBeat:used,lateMs:ms>=timing.shipping.start?72:90})
+  const frame = frameAt(ms, { ...cueTiming(ms), usedBeat: used })
   if (frame.phase === 'finish' && state.view.phase === 'finished') {
     stop()
     if (audience) return
@@ -237,8 +237,8 @@ function tick() {
   $('count').hidden = !count
   set('count', count || '')
   set('phase', {ready:'Ready',stocking:'Stocking',warning:'Hold tight',countIn:'Ready',shipping:'Shipping',finish:'Finishing'}[frame.phase])
-  const remaining = frame.phase === 'stocking' ? 16-frame.beat : frame.phase === 'shipping' ? 48-frame.beat : 0
-  set('remaining',remaining ? remaining+' beats' : '')
+  const { remaining } = frame
+  set('remaining', remaining ? remaining + (remaining === 1 ? ' beat' : ' beats') : '')
   $('lights').style.setProperty('--pulse', Math.max(frame.lead,frame.pulse))
   $('lights').style.setProperty('--travel',frame.travel)
   $('game').classList.toggle('open',frame.open)

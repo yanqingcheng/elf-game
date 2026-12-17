@@ -54,12 +54,12 @@ export function crew(canvas, sprites, stations, poses) {
       const y = center(elf.y + ((move?.y ?? elf.y)-elf.y)*(1-t)**2)
       const lift = Math.sin(t*Math.PI) * 16
       ctx.save()
-      ctx.beginPath()
-      ctx.ellipse(x,y+56,63,19,0,0,2*Math.PI)
-      ctx.strokeStyle = self ? '#ffbc06' : colours[elf.seat]
-      ctx.lineWidth = self ? 13 : 8
-      ctx.stroke()
       if (!self) {
+        ctx.beginPath()
+        ctx.ellipse(x,y+56,63,19,0,0,2*Math.PI)
+        ctx.strokeStyle = colours[elf.seat]
+        ctx.lineWidth = 8
+        ctx.stroke()
         const running = t < .8
         const pose = elf.held ? (running ? 6 : 3) : 0
         const size = elf.held && y<125 ? 99 : 140

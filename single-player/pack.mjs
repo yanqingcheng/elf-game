@@ -2,20 +2,12 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { soloFiles } from './files.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const dist = join(root, 'single-player/dist')
-const files = [
-  'assets/fonts/nunito.woff2', 'assets/fonts/OFL.txt',
-  ...['village', 'title', 'elf', 'poses', 'stations', 'sprites', 'workshop'].map(name => 'assets/' + name + '.webp'),
-  'single-player/style.css',
-  ...['main', 'guidance', 'round', 'practice', 'board', 'rhythm/index', 'rhythm/timeline'].map(name => 'single-player/' + name + '.mjs'),
-  ...['rules', 'warehouse', 'dispatch', 'full'].map(name => 'shared/' + name + '.mjs'),
-  ...['ensemble', 'full', 'kit', 'orchestra', 'phrases', 'player', 'render', 'score', 'timing', 'variations', 'wave']
-    .map(name => 'music/' + name + '.mjs'),
-]
 
-for (const file of files) {
+for (const file of soloFiles) {
   const target = join(dist, file)
   mkdirSync(dirname(target), { recursive: true })
   copyFileSync(join(root, file), target)
