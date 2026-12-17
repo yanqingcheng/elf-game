@@ -51,7 +51,7 @@ export function command(room, now, connection, m) {
     const roster = room.seats.map(s => s.id)
     const zero = now + 2400
     room.run = { id: code(), version: RULES_VERSION, zero, roster }
-    room.game = createGame(randomInt(0x100000000), roster)
+    room.game = createGame(m.tutorial ? 1 : randomInt(0x100000000), roster)
     room.replay = []
     room.pending = []
     return {}
