@@ -59,10 +59,20 @@ keeps the gift.
   [full replay](full.json) ships ten orders. One arch is active at a time.
   Use `view.sleigh.bay` to find it without revealing the order. Allow four
   spare beats for the route when deciding whether to send another sleigh.
-- [coop.mjs](coop.mjs) adds seats, handoffs and collision rules for the
-  [room strand](../multiplayer/). Its single-seat path uses the base fixture.
-  In a crew, a `blocked` event includes the attempted `action` so the client
-  can distinguish turning toward a gift from trying to place one on top of it.
+- [coop.mjs](coop.mjs) adds seats, handoffs and collisions for the
+  [room](../multiplayer/). Use `createGame(seed, roster, length)` with
+  `'short'` (default, one bell) or `'full'` (Level 2). Record the returned
+  `state.version`. A single seat follows the corresponding solo replay.
+  Each intent has a `seat`. A crew's `blocked` event includes the attempted
+  `action` so clients can distinguish a turn from a failed placement.
+  Keep each `playerView(state, seat)` private to that seat.
+
+The [Level 2 pair replay](coop-full.json) uses seed 1. Seat 0 wraps a bear
+and places it on beat 11. Seat 1 picks it up on beat 13, sees the London
+ticket on 96 and ships on 98. Seat 0 ships the blue doll at the other arch
+on 119. The pair alternate deliveries through bell ten on beat 319. The
+same 24 gifts serve every crew size. The next ticket can use floor stock
+or a carried gift. An empty warehouse can resume when supply arrives.
 
 Match the replay version to its module. Run `node --test shared/*.test.mjs`
 to exercise all four.

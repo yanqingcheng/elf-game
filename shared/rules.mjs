@@ -1,5 +1,5 @@
 import { roundTiming } from '../music/timing.mjs'
-import { BOARD, ahead, at, canLand, directions, obstruction, throwZone } from './warehouse.mjs'
+import { BOARD, ahead, at, canLand, cells, directions, obstruction, throwZone } from './warehouse.mjs'
 
 export { BOARD }
 export const RULES_VERSION = 2
@@ -7,7 +7,7 @@ export const RULES_VERSION = 2
 const timing = roundTiming('short')
 const shippingBeat = timing.stocking.offsets.length
 const totalBeats = shippingBeat + timing.shipping.offsets.length
-const short = { BOARD, obstruction, canLand, throwZone, shippingBeat, totalBeats }
+const short = { BOARD, cells, obstruction, canLand, throwZone, shippingBeat, totalBeats }
 
 // Mulberry32. Store the cursor in the snapshot so a replay can resume mid-round.
 export function choose(state, options) {
@@ -153,7 +153,7 @@ export function step(previous, beatIndex, intents = [], resolve = soloActions, l
     state.phase = 'shipping'
     events.push({ type: 'phase', phase: state.phase }, { type: 'arrive' })
   }
-  events.push(...resolve(state, intents, (game, action, elf) => act(game, action, elf, level)))
+  events.push(...resolve(state, intents, (game, action, elf) => act(game, action, elf, level), level))
   if (state.incoming[0]?.beat <= beatIndex && canLand(state, BOARD.outlet)) {
     const { gift } = state.incoming.shift()
     state.gifts.push({ ...gift, ...BOARD.outlet })

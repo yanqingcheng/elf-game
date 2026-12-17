@@ -64,17 +64,24 @@ export function playerView(state) {
 function nextSleigh(state) {
   const beat = state.beat + turnaround
   const bay = bays[state.score % bays.length]
-  const start = level.useAt(state, { ...state.elf, beats: 0 }, bay, true)
-  if (!start) return null
   const last = state.shipped.at(-1)
   const station = BOARD.stations[(BOARD.stations.findIndex(s => s.paper === last.paper) + 1) % BOARD.stations.length]
-  const choices = state.gifts.filter(gift => {
-    const pickup = level.useAt(state, start, gift)
+  function fits(gift, pickup) {
     const wrapped = gift.paper === station.paper ? pickup : level.useAt(state, pickup, station)
     const load = level.useAt(state, wrapped, bay)
     const unwrap = gift.paper && gift.paper !== station.paper ? 1 : 0
     return load && beat + load.beats + unwrap + spareBeats < totalBeats
-  })
+  }
+  // An elf already carrying a parcel can read and fill its own ticket. Only
+  // empty hands can collect floor stock. Leftover parcels may all be overhead.
+  const readers = (state.elves ?? [state.elf]).map(elf =>
+    level.useAt(state, { ...elf, beats: 0 }, bay, true)).filter(Boolean)
+  const free = readers.filter(elf => !elf.held)
+  const choices = state.gifts.filter(gift =>
+    free.some(elf => fits(gift, level.useAt(state, elf, gift))))
+  for (const elf of readers) {
+    if (elf.held && fits(elf.held, elf)) choices.push(elf.held)
+  }
   if (!choices.length) return null
   const different = choices.filter(g => g.toy !== last.toy)
   const gift = base.choose({ rng: state.seed + state.score }, different.length ? different : choices)
@@ -82,15 +89,18 @@ function nextSleigh(state) {
   return { beat, bay: { ...bay }, order: { destination, quantity: 1, toy: gift.toy, paper: station.paper } }
 }
 
-export function step(previous, beatIndex, intents = []) {
+export function step(previous, beatIndex, intents = [], resolve) {
   const next = previous.nextSleigh
   const arrives = next && next.beat === beatIndex
   const start = arrives ? { ...previous, order: next.order, bay: next.bay, nextSleigh: null } : previous
-  const { state, events } = base.step(start, beatIndex, intents, undefined, level)
+  const { state, events } = base.step(start, beatIndex, intents, resolve, level)
   if (arrives) events.unshift({ type: 'arrive' })
   for (const event of events) {
     if (event.type === 'arrive' || event.type === 'deliver') event.bay = { ...state.bay }
   }
-  if (state.score > previous.score) state.nextSleigh = nextSleigh(state)
+  // A fast crew can empty the warehouse before the next conveyor release.
+  const restocked = state.elves && !state.order && !state.nextSleigh &&
+    events.some(event => event.type === 'supply')
+  if (state.score > previous.score || restocked) state.nextSleigh = nextSleigh(state)
   return { state, events }
 }
