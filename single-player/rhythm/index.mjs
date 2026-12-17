@@ -1,0 +1,127 @@
+import { rate } from '../../music/kit.mjs'
+import { createMusic } from '../../music/player.mjs'
+import { renderer } from '../../music/render.mjs'
+import { frameAt, judgeAt, openingMs } from './timeline.mjs'
+
+// An output timestamp pairs a sample reaching the speakers with a DOM time.
+// currentTime alone points ahead, to audio the device is still rendering.
+export function audibleMs(context, now) {
+  const stamp = context.getOutputTimestamp?.()
+  if (context.state === 'running' && stamp?.performanceTime > 0) {
+    return Math.min(context.currentTime * 1000,
+      stamp.contextTime * 1000 + now - stamp.performanceTime)
+  }
+  return (context.currentTime - (context.baseLatency ?? 0) - (context.outputLatency ?? 0)) * 1000
+}
+
+function shipmentBell(context) {
+  const events = [
+    ['jingle', 60, 0, .48], ['celesta', 79, 0, .36],
+    ['celesta', 83, .055, .33], ['celesta', 86, .11, .38],
+  ].map(([voice, key, time, volume]) => ({ part: 'bell', voice, key, time, volume, gate: .5, pan: 0 }))
+  const duration = .9
+  const render = renderer({ events, parts: ['bell'], duration })
+  const [left, right] = render(duration).layers.bell
+  const buffer = context.createBuffer(2, left.length, rate)
+  buffer.copyToChannel(left, 0)
+  buffer.copyToChannel(right, 1)
+  return buffer
+}
+
+export function createRhythm({ leadMs = 125, lateMs = 90, delayMs = 0 } = {}) {
+  const timing = { leadMs, lateMs }
+  let context, output, music, bellBuffer, ringing
+  let muted = false
+  let run = 0
+  let audio = false
+  let zero, elapsed, used, closed
+
+  function stop() {
+    run++
+    music?.stop()
+    ringing?.stop()
+    ringing = null
+    audio = false
+    zero = undefined
+    elapsed = -Infinity
+    used = closed = -1
+  }
+
+  // Call from the start gesture. Keep one unlocked context across rounds.
+  async function start() {
+    stop()
+    const round = run
+    const Audio = globalThis.AudioContext ?? globalThis.webkitAudioContext
+    if (Audio) {
+      try {
+        context ??= new Audio({ latencyHint: 'interactive' })
+        if (context.state !== 'running') await context.resume()
+      } catch (error) {
+        console.warn('Audio unavailable. Playing with visual cues.', error)
+      }
+    }
+    if (round !== run) return false
+    audio = context?.state === 'running'
+    if (audio) {
+      if (!music) {
+        output = context.createGain()
+        output.gain.value = muted ? 0 : 1
+        output.connect(context.destination)
+        music = createMusic(context, { destination: output })
+      }
+      zero = music.start({ countIn: true }) * 1000
+    } else {
+      zero = performance.now() + openingMs
+    }
+    return audio
+  }
+
+  function time(now) {
+    if (zero === undefined) return -openingMs - 500
+    const ms = (audio ? audibleMs(context, now) - delayMs : now) - zero
+    // Output timestamp estimates can jitter. Never rewind the board.
+    elapsed = Math.max(elapsed, ms)
+    return elapsed
+  }
+
+  function frame() {
+    const current = frameAt(time(performance.now()), timing)
+    closed = current.closedBeat
+    return current
+  }
+
+  function judge(timeStamp) {
+    const now = performance.now()
+    const event = timeStamp > 1e12 ? timeStamp - performance.timeOrigin : timeStamp
+    const ms = time(now) - Math.max(0, now - event)
+    const result = judgeAt(ms, timing)
+    if (!result.accepted) return result
+    // A frame may already have committed an idle beat while the event waited.
+    if (result.beat <= closed || result.beat <= used) {
+      return { ...result, accepted: false, reason: result.beat === used ? 'used' : 'late' }
+    }
+    used = result.beat
+    return result
+  }
+
+  function setMuted(value) {
+    muted = value
+    if (output) output.gain.setTargetAtTime(muted ? 0 : 1, context.currentTime, .008)
+  }
+
+  function setGifts(elf, gifts) {
+    if (audio) music.setGifts(elf, gifts)
+  }
+
+  function bell() {
+    if (!audio || muted) return
+    ringing?.stop()
+    bellBuffer ??= shipmentBell(context)
+    ringing = context.createBufferSource()
+    ringing.buffer = bellBuffer
+    ringing.connect(output)
+    ringing.start()
+  }
+
+  return { start, stop, frame, judge, setMuted, setGifts, bell }
+}
