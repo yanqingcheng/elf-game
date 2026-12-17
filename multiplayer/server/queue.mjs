@@ -5,14 +5,25 @@ import { shift } from './lodge.mjs'
 const crowd = `
 local t = redis.call('TIME')
 local now = t[1]*1000 + math.floor(t[2]/1000)
-for _,id in ipairs(redis.call('ZRANGEBYSCORE',KEYS[1],'-inf',now-6000)) do
-  redis.call('ZREM',KEYS[1],id)
-  redis.call('ZREM',KEYS[2],id)
-  redis.call('HDEL',KEYS[3],id)
+local expired = redis.call('ZRANGEBYSCORE',KEYS[1],'-inf',now-8000,'LIMIT',0,512)
+if #expired > 0 then
+  redis.call('ZREM',KEYS[1],unpack(expired))
+  redis.call('ZREM',KEYS[2],unpack(expired))
+  redis.call('HDEL',KEYS[3],unpack(expired))
 end
-for _,visitor in ipairs(cjson.decode(ARGV[1])) do
-  redis.call('ZADD',KEYS[1],now,visitor[1])
-  redis.call('HSET',KEYS[3],visitor[1],cjson.encode(visitor[2]))
+-- One multi-member write per structure, not one per visitor.
+local visitors = cjson.decode(ARGV[1])
+for start=1,#visitors,512 do
+  local times, positions = {}, {}
+  for i=start,math.min(start+511,#visitors) do
+    local v = visitors[i]
+    table.insert(times,now)
+    table.insert(times,v[1])
+    table.insert(positions,v[1])
+    table.insert(positions,cjson.encode(v[2]))
+  end
+  redis.call('ZADD',KEYS[1],unpack(times))
+  redis.call('HSET',KEYS[3],unpack(positions))
 end
 redis.call('ZREMRANGEBYSCORE',KEYS[4],'-inf',now)
 local ends = {}
@@ -80,11 +91,9 @@ if ARGV[8] ~= '' then
   for i,id in ipairs(ids) do
     if id ~= front[i] then return -3 end
   end
-  for _,id in ipairs(ids) do
-    redis.call('ZREM',KEYS[4],id)
-    redis.call('ZREM',KEYS[5],id)
-    redis.call('HDEL',KEYS[6],id)
-  end
+  redis.call('ZREM',KEYS[4],unpack(ids))
+  redis.call('ZREM',KEYS[5],unpack(ids))
+  redis.call('HDEL',KEYS[6],unpack(ids))
 end`
 
 export function queueStore(db, keys, limit, ready, change) {

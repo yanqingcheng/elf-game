@@ -36,6 +36,7 @@ export function createService({
   }
 
   store.subscribe((room, update) => {
+    if (update.closed || update.tickets) lobby.refresh()
     if (update.tickets) lobby.assign(room, update.tickets, attach)
     const group = groups.get(room.id)
     if (!group || group.seq >= room.seq) return
