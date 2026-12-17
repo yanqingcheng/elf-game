@@ -15,8 +15,9 @@ shows what the camera sees. Other elves can pass through you.
 Ring the tree bell for Sugar Plum, start the toy train and
 visit Mrs Claus for outfits. Finish a shift to unlock Snow Queen. The score
 counts team bells earned on shifts. The first interaction starts the music.
-The sound button mutes it. Clothes and bells are local to this browser. Live and rehearsal saves are separate.
-Early mixed saves remain in the rehearsal.
+The sound button mutes it. Clothes and bells are local to this browser.
+Live and rehearsal saves are separate. Early mixed saves remain in the
+rehearsal.
 
 ## Rehearse without a server connection
 
@@ -38,8 +39,8 @@ after their own turn. Only simulated visitors keep cycling.
 
 The co-op page embeds `/lobby/index.html?live=1` on the same origin. It owns
 the socket, matchmaking, room capacity, admission and results. At least two
-elves must join the line to start a live shift. The iframe
-accepts messages only from its parent on that origin.
+elves must join the line to start a live shift. The iframe accepts messages
+only from its parent on that origin.
 
 - The iframe sends `lodge-ready`, `queue`, `unqueue`, `reconnect`, and changed
   `walk` poses at most once per 340 ms. Poses carry normalized `x`, `y`
