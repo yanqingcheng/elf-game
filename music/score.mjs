@@ -1,41 +1,6 @@
 import { roundTiming } from './timing.mjs'
 
-// Two beats per bar. Each cell is a sixteenth, "." rests, "-" ties.
-// The two themes are from Tchaikovsky's Op. 71a, IIb and IIc.
-const plum = [
-  '. . G5 E5 G5 - F#5 -',
-  'D#5 - E5 - D5 D5 D5 -',
-  'C#5 C#5 C#5 - C5 C5 C5 -',
-  'B4 E5 C5 E5 B4 . . .',
-  '. . G4 E4 G4 - F#4 -',
-  'C5 - B4 - G5 G5 G5 -',
-  'F#5 F#5 F#5 - E5 E5 E5 -',
-  'D#5 F#5 E5 F#5 E5 - - .',
-]
-const trepak = [
-  'G5 - G5 F#5 G5 - G5 .',
-  'E5 - D5 - C5 - E5 -',
-  'D5 - D5 C#5 D5 - D5 .',
-  'B4 - A4 - G4 - B4 D5',
-  'A4 - A4 D5 G4 - G4 D5',
-  'F#4 - F#4 D5 A4 - A4 D5',
-  'B4 - B4 D5 A4 - A4 D5',
-  'A4 - G4 - A4 D5 E5 F#5',
-]
-const plumBass = 'E2 E2 B1 E2 A1 A1 E2 E2 C2 B1 A1 E2 B1 B1 B1 E2'
-const plumChords = [
-  'G3 B3 E4', 'B3 E4 G4', 'F#3 A3 D#4', 'G#3 B3 D4',
-  'G3 A3 C#4', 'E3 A3 C4', 'G3 B3 E4', 'B3 E4 G4',
-  'G3 C4 E4', 'F#3 A3 D#4', 'A3 C4 E4', 'G3 B3 E4',
-  'F#3 A3 D#4', 'G3 B3 E4', 'F#3 A3 D#4', 'G3 B3 E4',
-]
-const danceBass = 'G1 D2 C2 E2 G1 D2 G1 B1 C2 E2 D2 F#2 G2 D2 D2 D2'
-const danceChords = [
-  'G3 B3 D4', 'B3 D4 G4', 'G3 C4 E4', 'G3 C4 E4',
-  'G3 B3 D4', 'G3 B3 D4', 'G3 B3 D4', 'G3 B3 D4',
-  'G3 C4 E4', 'G3 C4 E4', 'A3 D4 F#4', 'A3 C4 F#4',
-  'G3 B3 D4', 'A3 D4 F#4', 'G3 B3 D4', 'A3 C4 F#4',
-]
+import { plum, trepak, harmony } from './phrases.mjs'
 
 const names = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 function midi(note) {
@@ -45,12 +10,12 @@ function midi(note) {
 
 function melody(cells, play) {
   const notes = cells.split(' ')
-  if (notes.length !== 8) throw Error('Expected a 2/4 bar: ' + cells)
+  if (notes.length !== 8) throw Error('Expected four steps: ' + cells)
   for (let i = 0; i < 8; i++) {
     if (notes[i] === '.' || notes[i] === '-') continue
     let n = 1
     while (notes[i + n] === '-') n++
-    play(i / 4, midi(notes[i]), n / 4)
+    play(i / 2, midi(notes[i]), n / 2)
   }
 }
 
@@ -76,75 +41,100 @@ function steps(hit, i, shipping, end) {
   if (i % 4 === 0 || i % 4 === 3) hit('chimes', 'jingle', i + .48, 60, .095, 1, -.32)
 }
 
-// The lead and bass give an empty aisle a tune. Gifts bring the answers,
-// octave flashes, extra harmony and the mechanical subdivisions.
-function section(hit, bars, roots, chords, shipping, finish) {
-  const bass = roots.split(' ').map(midi)
-  for (let i = 0; i < 16; i++) {
-    const last = finish && i === 15
-    const chord = chords[i].split(' ').map(midi)
-    steps(hit, i, shipping, last)
-    hit('backing', 'bass', i, bass[i], .275, last ? .95 : .43)
-    hit('backing', 'pizz', i, bass[i] + 12, .166, .53)
-    if (!last && (shipping || i % 4 === 3)) {
-      hit('backing', 'bass', i + .54, bass[i] + 12, .16, .32)
+// A little duet always travels with the player. Chords and answers belong
+// to the gifts. The pulse keeps walking even through the rests in the tune.
+function section(hit, phrase, shipping) {
+  const roots = phrase.bass.split(' ').map(midi)
+  const changes = phrase.chords.split(' ').map(name => harmony[name].split(' ').map(midi))
+  const beats = phrase.tune.length * 4
+  for (let i = 0; i < beats; i++) {
+    const bar = i % 4
+    const end = i >= beats - 2
+    const chord = changes[i >> 1]
+    const bass = roots[i >> 1]
+    steps(hit, i, shipping, end)
+    const hop = bar === 1 || bar === 3
+    if (!hop || !end) {
+      hit('backing', 'bass', i, bass + (hop ? 12 : 0), hop ? .174 : .286, end ? 1.62 : hop ? .38 : .62)
+      hit('backing', 'pizz', i, bass + 12, hop ? .11 : .153, .39)
     }
-    const accent = last || i % 4 === 0
-    const off = !accent || (i % 8 === 4 && !shipping)
-    const at = off ? i + .5 : i
-    chord.forEach((key, j) => {
-      const pan = (j - 1) * .41
-      hit('brass', shipping ? 'brass' : 'pizz', at + j * .008, key,
-        (accent ? .158 : .105) * (shipping ? .81 : 1.23), last ? .87 : accent ? .35 : .24, pan)
-      if (i % 2 === 0 || last) {
-        hit('strings', 'strings', i + j * .011, key, .073, last ? .97 : .86, pan + .1)
-      } else {
-        hit('strings', 'pizz', i + .25, key, .084, .31, pan - .1)
-      }
-    })
-    if (last) continue
-    hit('arcade', 'chip', i + .25, chord[1] + 12, .094, .21, -.47)
-    hit('arcade', 'chip', i + .75, chord[2] + 12, .108, .2, .45)
-    if (shipping) hit('arcade', 'chip', i + .5, chord[0] + 12, .1, .19, .04)
-    if (i % 4 === 1 || i % 4 === 3) {
-      hit('brass', 'reed', i + .015, chord[0], .129, .35, -.22)
-      hit('brass', 'reed', i + .51, chord[1], .095, .29, -.18)
+    if (!end && bar === 3) hit('backing', 'bass', i + .68, roots[(i >> 1) + 1] - 1, .15, .24)
+    if (end && hop) continue
+
+    const strong = end || (i % 8 === 0 && shipping)
+    if (strong || hop || bar === 2) {
+      const at = strong ? i : i + (hop ? .018 : .52)
+      chord.forEach((key, j) => {
+        const pan = (j - 1) * .39
+        hit('brass', shipping ? 'brass' : 'pizz', at + j * .009, key, strong ? .132 : .092,
+          end ? 1.62 : hop ? .28 : .19, pan)
+      })
     }
-  }
-  bars.forEach((bar, b) => melody(bar, (at, key, length) => {
-    const t = 2 * b + at
-    const stress = length > .25 ? 1 : at === 0 ? .93 : .77
-    if (shipping) {
-      hit('backing', 'reed', t, key, .199 * stress, length * .81)
-      hit('strings', 'strings', t, key - 12, .17 * stress, length * .88, .15)
-      hit('chimes', 'celesta', t + .008, key + (at % 1 ? 0 : 12), .143 * stress, length, .27)
+    if (!hop) {
+      chord.forEach((key, j) => {
+        hit('strings', 'strings', i + j * .018, key, .065, end ? 1.74 : shipping ? 1.25 : .77, (j - 1) * .56)
+      })
     } else {
-      hit('backing', 'celesta', t, key, .269 * stress, length * 1.1)
-      hit('chimes', 'celesta', t + .012, key + 12, .143 * stress, length, .18)
-      hit('chimes', 'pizz', t, key - 12, .165 * stress, length, -.33)
+      hit('strings', 'pizz', i + .52, chord[2], .14, .31, .43)
+      hit('strings', 'pizz', i + .76, chord[1], .09, .17, .39)
+    }
+    if (end) continue
+    if (bar === 0 || bar === 3) {
+      const twirl = bar === 3 ? [2, 1, 0] : [0, 1, 2]
+      twirl.forEach((j, k) => {
+        hit('arcade', 'chip', i + .26 + k / 4, chord[j] + 12, .083 + k * .012, .17, (j - 1) * .52)
+      })
+    } else hit('arcade', 'chip', i + .51, chord[1] + 12, .086, .29, -.33)
+  }
+  phrase.tune.forEach((bar, b) => melody(bar, (at, key, length) => {
+    const t = 4 * b + at
+    const stress = length > .5 ? 1 : at === 0 ? .96 : .83
+    if (shipping) {
+      hit('backing', 'reed', t, key, .19 * stress, length * .74)
+      hit('strings', 'strings', t + .014, key - 12, .16 * stress, length * .84, .21)
+      hit('chimes', 'celesta', t + .008, key + (at % 1 ? 0 : 12), .124 * stress, length * .8, .27)
+    } else {
+      hit('backing', 'celesta', t, key, .27 * stress, length)
+      hit('chimes', 'celesta', t + .012, key + 12, .149 * stress, length * .83, .18)
+      hit('chimes', 'pizz', t, key - 12, .164 * stress, length * .63, -.33)
     }
   }))
 }
 
 function stocking(hit) {
-  section(hit, plum, plumBass, plumChords, false, true)
-  // A bass-clarinet tumble in the space after the first question.
-  for (const [i, key] of [55, 54, 52, 51].entries()) hit('brass', 'reed', 7.5 + i / 8, key, .192, .11, -.2)
-  hit('backing', 'pizz', 15, 64, .2, .73)
+  section(hit, plum, false)
+  // Bass clarinet tumbles down in the answer to the celesta.
+  for (const [i, key] of [55, 54, 52, 51, 52].entries()) {
+    hit('brass', 'reed', 14.25 + i / 4, key, .204, i === 4 ? .59 : .19, -.22)
+  }
+  hit('backing', 'celesta', 15, 76, .19, .73)
+  for (const [i, key] of [64, 67, 71, 76, 83].entries()) {
+    hit('chimes', 'celesta', 14.75 + i / 8, key, .111, .53, i * .28 - .56)
+  }
 }
 
 function shipping(hit) {
-  section(hit, trepak, danceBass, danceChords, true, false)
-  const again = (part, voice, at, ...args) => hit(part, voice, at + 16, ...args)
-  const last = [...trepak.slice(0, 7), 'A4 C5 B4 A4 G4 - - -']
-  const cadence = [...danceChords.slice(0, 14), 'A3 C4 F#4', 'G3 B3 D4']
-  section(again, last, danceBass.slice(0, -2) + 'G1', cadence, true, true)
-  for (const at of [0, 16, 31]) {
-    hit('backing', 'wash', at, 60, .196, 1, -.18)
-    hit('chimes', 'jingle', at, 63, .173, 1, .27)
-    hit('brass', 'brass', at, 67, .182, at === 31 ? .96 : .35)
+  section(hit, trepak, true)
+  for (const at of [0, 16, 30]) {
+    hit('backing', 'wash', at, 60, .174, 1, -.18)
+    hit('chimes', 'jingle', at, 63, .161, 1, .27)
+    hit('brass', 'brass', at, 67, .149, at === 30 ? 1.62 : .35)
   }
-  for (const [i, key] of [74, 79, 83, 86].entries()) hit('chimes', 'celesta', 31 + i / 8, key, .14, .8, i * .24 - .36)
+  for (const [i, key] of [50, 55, 60, 64, 67, 64, 60, 55].entries()) {
+    hit('brass', 'reed', 3.5 + i * .25, key, .151, .24, -.35)
+  }
+  for (const [i, key] of [74, 79, 83, 86, 91].entries()) {
+    hit('chimes', 'celesta', 30.48 + i / 8, key, .137, 1, i * .24 - .44)
+  }
+}
+
+function knocks(events, offsets) {
+  const cue = pen(events, 0, 1)
+  for (const [i, at] of offsets.entries()) {
+    cue('backing', 'block', at, 79 + i * 2, .39)
+    cue('backing', 'kick', at, 64, .25)
+    cue('backing', 'celesta', at, [74, 78, 81][i], .13, .09)
+  }
 }
 
 function crossing(events, t) {
@@ -153,18 +143,14 @@ function crossing(events, t) {
     cue('backing', 'jingle', .12 + i * .255, 53 + i % 3 * 3, .091 + i * .047, 1, -.68 + i * .21)
   }
   cue('backing', 'rush', .75, 60, .27)
-  for (const [i, ms] of t.countIn.entries()) {
-    const at = (ms - t.warning) / 1000
-    cue('backing', 'block', at, 79 + i * 2, .39)
-    cue('backing', 'kick', at, 64, .25)
-    cue('backing', 'celesta', at, [74, 78, 81][i], .13, .09)
-  }
+  knocks(events, t.countIn.map(ms => ms / 1000))
 }
 
 export function score(length = 'short', tempi) {
   if (length !== 'short') throw new RangeError('Only the short arrangement is scored so far')
   const timing = roundTiming(length, tempi)
   const events = []
+  knocks(events, [-3, -2, -1].map(i => i * 60 / timing.stocking.bpm))
   stocking(pen(events, 0, 60 / timing.stocking.bpm))
   crossing(events, timing)
   shipping(pen(events, timing.shipping.start / 1000, 60 / timing.shipping.bpm))
