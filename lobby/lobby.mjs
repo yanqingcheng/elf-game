@@ -47,7 +47,7 @@ function interact(spot) {
   if (spot === 'tree') {
     const unlocked = player.unlocked(1)
     player.ring()
-    hint(unlocked ? 'Ding dong, merrily on high!' : 'Sugar Plum unlocked at the wardrobe!')
+    hint(unlocked ? 'Ding dong, merrily on high!' : 'You rang the bell! Sugar Plum unlocked.')
     band.jingle(79, 83, 86, 91)
   }
   if (spot === 'presents') {
@@ -82,7 +82,7 @@ function change(action) {
   const ms = now()
   if (!live && action === 'skip') {
     const view = room.view(ms)
-    start -= (view.state === 'admitted' ? view.endsAt : view.nextStart) - ms
+    start -= (view.state === 'admitted' ? view.endsAt : view.turnAt ?? view.nextStart) - ms
   } else {
     room.act(action, ms)
   }
@@ -128,13 +128,14 @@ function transition(view) {
     panel.close()
     const unlock = !player.unlocked(2)
     player.award(result)
-    hint('+' + result.bells + ' ' + plural(result.bells) + (unlock ? ' · Snow Queen unlocked!' : ' for the team!'))
+    const reward = result.bells ? '+' + result.bells + ' ' + plural(result.bells) : 'Shift complete'
+    hint(reward + (unlock ? ' · Snow Queen unlocked!' : ' for the team!'))
     band.jingle(74, 78, 81, 86, 91)
     scene.celebrate()
   }
   if (state === 'queued') {
     band.jingle(74, 79)
-    hint('Explore while you wait!')
+    hint(live ? 'Explore while you wait!' : 'Practice only · No packing in this demo')
   }
   if (!earned && (state === 'idle' || state === 'returned') && last === 'queued') hint('You’re out of the queue.')
   if (state === 'idle' && last === 'disconnected') hint('Welcome back! Join when you’re ready.')
@@ -184,7 +185,7 @@ function update() {
     button.dataset.action = playing ? 'skip' : away ? 'reconnect' : queued ? 'leave' : 'join'
     button.textContent = pending === 'join' ? 'Joining…' : pending === 'leave' ? 'Leaving…' :
       connecting ? 'Connecting…' : playing ? 'Skip to result' : away ? 'Reconnect' :
-      queued ? 'Leave queue' : result ? 'Queue again' : 'Join queue'
+      queued ? 'Leave queue' : result ? 'Queue again' : live ? 'Join queue' : 'Join simulated queue'
   }
 
   $('place').hidden = !queued
@@ -205,7 +206,7 @@ function update() {
     $('priority').setAttribute('aria-pressed', String(demo))
     $('priority').textContent = 'Demo priority · ' + (demo ? 'On' : 'Off')
     $('explain').textContent = demo ? 'You get first place when you queue.' : 'The first elf in line goes first.'
-    $('advance').textContent = playing ? 'Skip to result' : 'Start next shift now'
+    $('advance').textContent = playing ? 'Skip to result' : queued ? 'Skip to my shift' : 'Start next shift now'
     $('disconnect').hidden = away
   }
   if (!$('ledger').hidden) {
