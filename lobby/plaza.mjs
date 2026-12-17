@@ -18,9 +18,31 @@ export function position(x, y) {
   return floorPoint(294 + 2412 * x, 530 + 2010 * y)
 }
 
+// Leave clear lanes at the corners and place the first arrivals together.
+const distance = p => Math.hypot(p.x - 1500, p.y - 1530)
+const places = Array.from({ length: 100 }, (_, i) => {
+  const column = i % 10, row = Math.floor(i / 10)
+  const edge = column === 0 || column === 9
+  return floorPoint(375 + column * 250 + 32 * Math.sin(i * 17),
+    (edge ? 975 + row * 146 : 625 + row * 200) + 28 * Math.cos(i * 9))
+}).sort((a, b) => distance(a) - distance(b))
+
 export function spawn(i) {
-  // Spread arrivals over a staggered grid with space at the centre for you.
-  const column = i % 10, row = Math.floor(i / 10) % 10
-  return floorPoint(390 + column * 243 + 55 * Math.sin(i * 17),
-    665 + row * 194 + 52 * Math.cos(i * 9))
+  return places[i % places.length]
+}
+
+// A new connection may see other arrivals before their first walk packet.
+// Allocate the empty places in the same order for that entire batch.
+export function arrivals(people) {
+  const occupied = [], waiting = []
+  for (const person of people) {
+    if (person?.id == null) continue
+    if (Number.isFinite(person.x) && Number.isFinite(person.y)) occupied.push(position(person.x, person.y))
+    else waiting.push(person.id)
+  }
+  const result = new Map()
+  if (!waiting.length) return result
+  const open = places.filter(p => !occupied.some(q => Math.hypot(p.x - q.x, p.y - q.y) < 116))
+  waiting.forEach((id, i) => result.set(id, open[i] ?? spawn(i)))
+  return result
 }

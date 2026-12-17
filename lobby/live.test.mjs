@@ -55,3 +55,25 @@ test('live cancellation, outage and recovery cannot turn into a local rehearsal'
   send(snapshot)
   assert.equal(tick(12000).state, 'idle')
 })
+
+test('crowd poses pass through, walking is limited to three updates a second and stops on admission', () => {
+  const { sent, room, send, snapshot, tick } = embed()
+  const elves = Array.from({length:76}, (_,i) => ({id:String(i),x:i/76,y:.75,look:i%3}))
+  send({...snapshot, self:'35', elves})
+  assert.equal(tick(0).self, '35')
+  assert.deepEqual(tick(0).elves, elves)
+  for (let ms=0;ms<1000;ms+=5) {
+    tick(ms)
+    room.walk(ms/1000, .5, 0)
+  }
+  assert.deepEqual(sent, ['lodge-ready','walk','walk','walk'])
+  tick(1500)
+  room.walk(.68, .5, 0)
+  assert.equal(sent.length, 4)
+  room.walk(.68, .5, 2)
+  assert.equal(sent.length, 5)
+  send({type:'playing'})
+  tick(2500)
+  room.walk(.25, .75, 0)
+  assert.equal(sent.length, 5)
+})

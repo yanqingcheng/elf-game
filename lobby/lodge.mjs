@@ -1,4 +1,4 @@
-import { clamp, floorPoint, landmarks, normalise, position, side, spawn } from './plaza.mjs'
+import { arrivals, clamp, floorPoint, landmarks, normalise, position, side, spawn } from './plaza.mjs'
 
 // Each row has a different baseline. Anchor the feet and the centre of the
 // face, leaving room behind a walking sprite for the flying scarf.
@@ -114,14 +114,18 @@ export async function lodge(floor, interact) {
   }
 
   function sync(view) {
-    const people = view.live ? view.elves || [] : view.guests.map((id, i) => ({ id, look: (i + 1) % 3 }))
+    const people = view.live ? view.elves || [] : view.guests.map((id, i) => {
+      const slot = view.crowd ? Number(id.slice(4)) : i
+      return { id, look: (slot + 1) % 3, slot: view.crowd ? slot * 37 : slot }
+    })
+    const newcomers = view.live && arrivals(people)
     const seen = new Set()
     people.forEach((person, i) => {
       if (person?.id == null || seen.has(person.id)) return
       const located = Number.isFinite(person.x) && Number.isFinite(person.y)
-      const at = located ? position(person.x, person.y) : spawn(i)
+      const at = located ? position(person.x, person.y) : view.live ? newcomers.get(person.id) : spawn(person.slot)
       if (person.id === view.self) {
-        if (self !== view.self && !moved && located) Object.assign(me, at)
+        if (self !== view.self && !moved) Object.assign(me, at)
         self = view.self
         return
       }
@@ -230,7 +234,7 @@ export async function lodge(floor, interact) {
       if (spot === 'presents') train = ms
       interact(spot)
     }
-    if (view.live) room.walk(...normalise(me), outfit)
+    if (view.live && self) room.walk(...normalise(me), outfit)
     cameraX = Math.round(clamp(me.x - canvas.width / 2, 0, side - canvas.width))
     cameraY = Math.round(clamp(me.y - 695, 0, side - 1250))
     ctx.setTransform(1, 0, 0, 1, -cameraX, -cameraY)
