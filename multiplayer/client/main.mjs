@@ -86,6 +86,11 @@ function connect() {
   queued = false
   show(audience ? 'lounge' : 'waiting')
   set('note','Connecting to the workshop…')
+  set('invite','Copy invite link')
+  $('link').hidden = true
+  $('roster').replaceChildren()
+  set('people','')
+  set('stats','')
   $('retry').hidden = $('invite').hidden = $('begin').hidden = true
   clock = state = null
   const socket = ws = new WebSocket(endpoint)
@@ -149,6 +154,12 @@ function connect() {
     }
     if (m.type === 'error') {
       failed = true
+      // A private invite can be reused after a seat expires. Public crews
+      // must go back through the lodge to be assigned another seat.
+      if (m.reason === 'Your seat expired.' || (audience && m.reason.startsWith('Room expired.'))) {
+        me = null
+        if (audience) room = ''
+      }
       error(m.reason)
     }
   }
