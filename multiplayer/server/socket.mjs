@@ -78,7 +78,7 @@ export function createService({
       clearTimeout(group.timer)
       groups.delete(ws.room)
     }
-    act(ws, { type:'disconnect' }).catch(() => {})
+    if (!ws.released) act(ws, { type:'disconnect' }).catch(() => {})
   }
 
   async function enter(ws, message) {
@@ -130,6 +130,7 @@ export function createService({
     }
     if (!['ready','tap','start','leave'].includes(m.type)) throw new Refusal('Bad message.')
     await act(ws, m)
+    if (m.type === 'leave') ws.released = true
   }
 
   wss.on('connection', (ws, req) => {
@@ -146,7 +147,11 @@ export function createService({
       if (binary || ++count > 40) return ws.close(1008, 'Slow down')
       let m
       try { m = JSON.parse(raw.toString()) } catch { return ws.close(1007, 'Bad JSON') }
-      chain = chain.then(() => ws.readyState === WebSocket.OPEN && receive(ws, m)).catch(error => {
+      // Browsers can send Leave and a close frame in the same packet. Honour
+      // that explicit release before deciding to reserve a reconnect seat.
+      chain = chain.then(() => {
+        if (ws.readyState === WebSocket.OPEN || (ws.room && m?.type === 'leave')) return receive(ws, m)
+      }).catch(error => {
         if (!(error instanceof Refusal)) console.error('room operation', error.code || error.name)
         const reason = error instanceof Refusal ? error.message : 'Service unavailable. Please retry.'
         send(ws, m?.type === 'tap' ? { type:'reject', beat:m.beat, run:m.run, reason } :
@@ -156,7 +161,7 @@ export function createService({
     })
     ws.on('close', () => {
       clearTimeout(timeout)
-      detach(ws)
+      chain.then(() => detach(ws))
     })
   })
   server.on('close', () => {
