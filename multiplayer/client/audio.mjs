@@ -1,10 +1,12 @@
 import { createMusic } from '../../music/player.mjs'
 import { audibleMs } from '../../single-player/rhythm/index.mjs'
+import { openingFor } from '../../single-player/rhythm/timeline.mjs'
 
 export function soundtrack() {
-  let ctx, music, output, muted = false
+  const tracks = new Map()
+  let ctx, music, output, lastMix, muted = false
   function bell(notes = [880,1320]) {
-    if (ctx?.state !== 'running') return
+    if (!output || ctx.state !== 'running') return
     for (const [i,note] of notes.entries()) {
       const at = ctx.currentTime + i * .075
       const oscillator = ctx.createOscillator(), gain = ctx.createGain()
@@ -20,22 +22,35 @@ export function soundtrack() {
     try {
       ctx ??= new AudioContext({ latencyHint:'interactive' })
       if (ctx.state !== 'running') await ctx.resume()
-      if (!music) {
-        output = ctx.createGain()
-        output.gain.value = muted ? 0 : 1
-        output.connect(ctx.destination)
-        music = createMusic(ctx, { destination: output })
+      if (!output) {
+        const destination = ctx.createGain()
+        destination.gain.value = muted ? 0 : 1
+        tracks.set('short', createMusic(ctx, { destination }))
+        destination.connect(ctx.destination)
+        output = destination
       }
       bell()
     } catch { /* The visual clock remains playable with sound unavailable. */ }
   }
-  function start(ms) {
-    if (!music || ms >= music.duration * 1000) return
-    // The player seeks forward if a rejoin lands after the first knock.
-    music.start({ at:(audibleMs(ctx, performance.now()) - ms - 1500) / 1000, countIn:true })
+  function stop() {
+    music?.stop()
+    music = lastMix = null
+  }
+  function start(ms, length = 'short') {
+    if (!output) return
+    // Anchor before rendering. The player seeks past any missed opening knocks.
+    const at = (audibleMs(ctx, performance.now()) - ms - openingFor(length)) / 1000
+    if (!tracks.has(length)) tracks.set(length, createMusic(ctx, { length, destination: output }))
+    const next = tracks.get(length)
+    if (ms >= next.duration * 1000) return stop()
+    if (music !== next) stop()
+    music = next
+    music.start({ at, countIn:true })
+    // Resync restarts the faders while the room is frozen between movements.
+    if (lastMix) music.setGifts(...lastMix)
   }
   return {
-    unlock, start, bell, stop: () => music?.stop(),
+    unlock, start, bell, stop,
     state: () => muted ? 'muted' : ctx?.state ?? 'unavailable',
     mute() {
       muted = !muted
@@ -43,8 +58,10 @@ export function soundtrack() {
       return muted
     },
     mix(view) {
+      if (!music) return
       const other = view.elves.filter(e => e.seat !== view.elf.seat && e.held)
-      music?.setGifts(view.elf, [...view.gifts, ...other.map(e => ({...e.held,x:e.x,y:e.y}))])
+      lastMix = [view.elf, [...view.gifts, ...other.map(e => ({...e.held,x:e.x,y:e.y}))]]
+      music.setGifts(...lastMix)
     },
   }
 }
