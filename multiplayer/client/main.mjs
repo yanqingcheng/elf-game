@@ -175,7 +175,7 @@ function refresh() {
     flash('Shipped! +1 team bell')
   } else if (mine.some(e=>e.type==='bump')) flash('Bump! Check the floor',true)
   else if (mine.length) {
-    const reply = response(view, mine[0].type === 'blocked' ? elf.facing : '', mine)
+    const reply = response(view, mine[0].action, mine)
     if (reply?.text) flash(reply.text,['blocked','reject'].includes(reply.type))
   }
 }

@@ -61,6 +61,8 @@ keeps the gift.
   spare beats for the route when deciding whether to send another sleigh.
 - [coop.mjs](coop.mjs) adds seats, handoffs and collision rules for the
   [room strand](../multiplayer/). Its single-seat path uses the base fixture.
+  In a crew, a `blocked` event includes the attempted `action` so the client
+  can distinguish turning toward a gift from trying to place one on top of it.
 
 Match the replay version to its module. Run `node --test shared/*.test.mjs`
 to exercise all four.

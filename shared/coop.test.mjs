@@ -81,6 +81,21 @@ test('follow a departing elf without dropping, and never place on a teammate', (
   assert.ok(play(state,'use').state.elves[0].held)
 })
 
+test('blocked actions retain the attempted verb so a failed throw cannot look like a turn', () => {
+  const start = createGame(1, [0, 1])
+  for (const [action, reason] of [['left', 'gift'], ['throw', 'empty'], ['unwrap', 'bare']]) {
+    const { events } = play(start, action)
+    const blocked = events.find(e => e.seat === 0 && e.type === 'blocked')
+    assert.equal(blocked.reason, reason)
+    assert.equal(blocked.action, action)
+  }
+  const full = play(start, 'use').state
+  const facingGift = play(full, 'right').state
+  const blocked = play(facingGift, 'use').events[0]
+  assert.equal(blocked.reason, 'gift')
+  assert.equal(blocked.action, 'use')
+})
+
 test('same-beat pickup rotates and cannot duplicate the prize', () => {
   for (const beat of [0,1]) {
     const start = fixture([[1,3],[3,3,'left']])

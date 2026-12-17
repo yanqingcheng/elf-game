@@ -45,7 +45,7 @@ function movement(state, actions, events) {
     elf.facing = action
     const to = ahead(elf)
     const reason = obstruction(state, to)
-    if (reason) events.push({ type: 'blocked', seat: elf.seat, reason })
+    if (reason) events.push({ type: 'blocked', seat: elf.seat, action, reason })
     else moves.set(elf, to)
   }
   for (const [elf, to] of moves) {
@@ -108,7 +108,9 @@ function resolve(state, intents, act) {
     const elf = state.elves[(first + i) % state.elves.length]
     const action = actions.get(elf.seat)
     if (bumped.has(elf) || !action || Object.hasOwn(directions, action)) continue
-    events.push({ ...act(state, action, elf), seat: elf.seat })
+    const event = act(state, action, elf)
+    if (event.type === 'blocked') event.action = action
+    events.push({ ...event, seat: elf.seat })
   }
   return events
 }
