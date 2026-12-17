@@ -61,14 +61,12 @@ export function command(room, now, connection, m) {
   requireThat(actions.includes(action) && Number.isInteger(beat) && beat >= 0 && beat < beats.length, 'invalid')
   const dt = now - room.run.zero - beats[beat]
   requireThat(beat > room.game.beat && dt <= grace, 'late')
-  requireThat(beat === room.game.beat + 1 && dt >= -windowMs(beat) - 15, 'early')
+  requireThat(dt >= -windowMs(beat) - 15, 'early')
   requireThat(Number.isFinite(error) && Math.abs(error) <= windowMs(beat) &&
     (beat !== 0 && beat !== timing.stocking.offsets.length || error >= 0), 'miss')
-  requireThat(!room.pending.some(i => i.seat === seat.id), 'duplicate')
+  requireThat(!room.pending.some(i => i.seat === seat.id && i.beat === beat), 'duplicate')
   const intent = { seat: seat.id, beat, action, error }
-  room.pending.push(intent)
-  const update = advance(room, now)
-  return { ...update, intent }
+  return advance(room, now, intent)
 }
 
 export function nextWake(room) {
@@ -78,12 +76,15 @@ export function nextWake(room) {
 
 // All deadline owners use the same snapshot. The store commits only against
 // the revision they read, so a racing tap forces a fresh decision.
-export function advance(room, now) {
-  const update = {}
+export function advance(room, now, intent) {
+  const update = intent ? { intent } : {}
   room.seats = room.seats.filter(s => s.until === null || s.until > now)
   if (!room.seats.length || now >= room.expires) return { closed: true }
   while (live(room)) {
     const beat = room.game.beat + 1
+    // A tap can beat a delayed timer. Close overdue beats in order before
+    // adding it to its own beat, including at the exact grace deadline.
+    if (intent?.beat === beat) room.pending.push(intent)
     const deadline = room.run.zero + beats[beat] + grace
     if (now < deadline && !room.seats.every(s => room.pending.some(i => i.seat === s.id))) break
     const intents = room.pending
@@ -98,7 +99,8 @@ export function advance(room, now) {
     room.game = result.state
     room.replay.push(...intents)
     room.pending = []
-    update.events = result.events
+    update.events ??= []
+    update.events.push(...result.events)
     if (!live(room)) for (const s of room.seats) s.ready = false
   }
   return update

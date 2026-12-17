@@ -54,6 +54,35 @@ test('one reconnect credential, grace expiry frees the carrier’s gift exactly 
   assert.equal(room.replay.filter(i=>i.action==='depart').length,1)
 })
 
+test('a late timer cannot reject the next on-time tap or lose the pending pickup', () => {
+  const { room, tap } = round()
+  const t = room.run.zero
+  command(room, t, 'a', tap)
+  // No timer callback between beats. The second tap must see the first resolved.
+  const update = command(room, t + beats[1], 'a', { ...tap, beat: 1, action: 'up' })
+  assert.equal(room.game.beat, 0)
+  assert.equal(room.game.elves[0].held.id, 1)
+  assert.deepEqual(update.events.map(e => e.type), ['pickup'])
+  assert.equal(room.pending[0].beat, 1)
+  const later = advance(room, t + beats[3])
+  assert.equal(room.game.beat, 2)
+  assert.equal(room.game.elves[0].y, 3)
+  assert.deepEqual(later.events.map(e => e.type), ['move'])
+  assert.deepEqual(room.replay.map(i => i.beat), [0, 1])
+})
+
+test('catching up at the grace boundary includes the current tap and each event once', () => {
+  const { room, tap } = round()
+  const t = room.run.zero
+  command(room, t, 'a', tap)
+  const update = command(room, t + beats[2] + 160, 'a', { ...tap, beat: 2, action: 'up' })
+  assert.equal(room.game.beat, 2)
+  assert.deepEqual(update.events.map(e => e.type), ['pickup', 'move'])
+  assert.deepEqual(room.pending, [])
+  assert.deepEqual(room.replay.map(i => i.beat), [0, 2])
+  assert.throws(() => command(room, t + beats[3] - 110, 'a', { ...tap, beat: 3 }), /early/)
+})
+
 test('two real sockets join, start, move and idle', async t => {
   const server = createService()
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve))
