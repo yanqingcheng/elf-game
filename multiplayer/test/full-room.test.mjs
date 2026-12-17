@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { admit, advance, command, newRoom, nextWake, snapshot } from '../server/room.mjs'
+import { createGame } from '../../shared/coop.mjs'
 import { shift } from '../server/lodge.mjs'
 
 const replay = JSON.parse(readFileSync(new URL('../../shared/coop-full.json', import.meta.url)))
@@ -15,38 +16,41 @@ function ready(room, now, both = true) {
   command(room, now, 'a', {type:'ready', full:true})
   command(room, now, 'b', both ? {type:'ready', full:true} : {type:'ready'})
 }
-function start(room, now, length) {
-  command(room, now, 'a', {type:'start', length, tutorial:true})
+function start(room, now, both = true) {
+  command(room, now, 'a', {type:'start', full:both, tutorial:true})
   return room.run.zero
 }
 
-test('short rooms stay compatible, the host can bring a ready team into a new full run and back', () => {
+test('old private clients can replay, a modern crew starts both levels with a single command', () => {
   const {room} = crew()
   ready(room,0,false)
-  assert.throws(() => start(room, 0, 'full'), /refresh|update/i)
-  assert.throws(() => start(room, 0, 'long'), /length|level/i)
-  const short = start(room,0)
-  const first = room.run.id
-  assert.equal(room.run.length,'short')
+  assert.throws(() => start(room, 0), /refresh|update/i)
+  const short = start(room,0,false)
   delete room.run.length // A live room created before the update.
   advance(room,short+24000)
   assert.equal(room.game.beat,47)
-  assert.throws(() => start(room,short+24000,'full'), /waiting/i)
+  assert.throws(() => start(room,short+24000), /waiting/i)
   ready(room,short+24000)
-  const full = start(room,short+24000,'full')
+  const one = start(room,short+24000)
+  const first = room.run.id
+  advance(room,one+23800)
+  assert.throws(()=>admit(room,one+23900,'extra'),/started/)
+  assert.throws(()=>start(room,one+23900),/already/i)
+  advance(room,one+24000)
+  const full = room.run.zero
   assert.notEqual(first,room.run.id)
   assert.deepEqual(room.run.roster, [0,1])
   assert.equal(room.run.length, 'full')
   assert.equal(room.game.beat,-1)
-  assert.throws(() => command(room,full,'a',{type:'tap', run:first, beat:0, action:'use', error:0}), /stale/)
+  assert.throws(() => command(room,full,'a',{type:'tap',run:first,beat:0,action:'use',error:0}), /stale/)
   advance(room,full+24000)
   assert.equal(room.game.phase,'stocking')
-  assert.throws(() => start(room,full+24000,'short'), /already/i)
+  assert.throws(() => start(room,full+24000), /already/i)
   advance(room,full+140600)
   assert.equal(room.game.phase,'finished')
   ready(room,full+140620)
-  assert.throws(() => start(room,full+140620,'short'),/already/i)
-  start(room,full+140800,'short')
+  assert.throws(() => start(room,full+140620),/already/i)
+  start(room,full+140800)
   assert.equal(room.game.gifts.length,2)
   assert.equal(room.game.score,0)
   assert.deepEqual(room.replay,[])
@@ -55,7 +59,10 @@ test('short rooms stay compatible, the host can bring a ready team into a new fu
 test('a Level 2 pair hands off a hidden parcel, sees private orders, and both score on beat 319', () => {
   const { room } = crew()
   ready(room, 0)
-  const zero = start(room, 0, 'full')
+  advance(room, start(room, 0) + 24000)
+  const zero = room.run.zero
+  // The live second level chooses a fresh seed. Replay a known shift here.
+  room.game = createGame(replay.seed, room.run.roster,'full')
   assert.equal(room.run.version,replay.version)
   assert.equal(room.run.length,replay.length)
   const deliveries = []
@@ -99,7 +106,8 @@ test('a Level 2 pair hands off a hidden parcel, sees private orders, and both sc
 })
 
 test('a rejoin after the short cutoff restores the full run and the lodge waits through the last note', () => {
-  const {room,update:{tickets}}=shift(['a','b'],8,100,'full')
+  const {room,update:{tickets}}=shift(['a','b'],8,100,true)
+  advance(room,room.run.zero+24000)
   const {id,zero}=room.run
   assert.equal(room.run.length,'full')
   advance(room,zero+51000)

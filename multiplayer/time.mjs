@@ -17,6 +17,8 @@ export function schedule(length = 'short') {
 export const { timing, beats } = short
 export const grace = 160
 export const returnDelay = 250
+export const levelDuration = length => schedule(length).leadIn + schedule(length).timing.shipping.end
+export const roundDuration = both => levelDuration('short') + (both ? levelDuration('full') : 0) + returnDelay
 export function period(beat, length) {
   const { stocking, shipping } = schedule(length).timing
   return 60000 / (beat < stocking.offsets.length ? stocking : shipping).bpm

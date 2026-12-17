@@ -1,6 +1,6 @@
 import Redis from 'ioredis'
 import { queueStore, selectCrew } from './queue.mjs'
-import { beats, grace } from '../time.mjs'
+import { schedule, grace } from '../time.mjs'
 import { Refusal } from './room.mjs'
 
 const read = `
@@ -37,6 +37,10 @@ else
   redis.call('SET', KEYS[1], ARGV[2], 'PXAT', ARGV[3])
   redis.call('ZADD', KEYS[2], ARGV[7], KEYS[1])
 end
+if ARGV[10] ~= '' then
+  redis.call('RPUSH',KEYS[8],ARGV[10])
+  redis.call('PEXPIRE',KEYS[8],900000)
+end
 redis.call('PUBLISH', KEYS[3], ARGV[4])
 return 1`
 
@@ -46,7 +50,7 @@ export function redisStore(url, limit, namespace = 'shipmas:v1:') {
   const stream = namespace + 'updates'
   const key = id => namespace + 'room:' + id
   for (const client of [db,sub]) client.on('error', e => console.error('room store', e.code || e.name))
-  const keys = ['visitors','queue','poses'].map(k => namespace + k)
+  const keys = ['visitors','queue','poses','queue:round'].map(k => namespace + k)
   let ready
   function connect() {
     ready ??= sub.subscribe(stream).catch(e => { ready = null; throw e })
@@ -66,12 +70,21 @@ export function redisStore(url, limit, namespace = 'shipmas:v1:') {
       for (let attempt = 0; attempt < 24; attempt++) {
         const [before, now] = await db.eval(read, 1, key(id))
         if (!before && !create) throw new Refusal('Room expired. Please start another.')
-        const {room, update, result} = apply(JSON.parse(before), now)
+        const previous = JSON.parse(before)
+        const runId = previous?.run?.id
+        const {room, update, result} = apply(previous, now)
         room.seq++
-        const deadline = update.intent ? room.run.zero + beats[update.intent.beat] + grace : ''
-        const ok = await db.eval(commit, 6, key(id), namespace+'active', stream, ...keys,
+        const deadline = update.intent ? room.run.zero + schedule(room.run.length).beats[update.intent.beat] + grace : ''
+        // Write each resolved batch once, inside the successful transaction.
+        // The live snapshot and gateway broadcasts stay small through beat 319.
+        const replay = room.run && room.run.id !== runId
+          ? JSON.stringify({ ...room.run, seed:room.game.seed })
+          : room.replay.length ? JSON.stringify(room.replay) : ''
+        room.replay = []
+        const ok = await db.eval(commit, 8, key(id), namespace+'active', stream, ...keys, namespace+'replay:'+(room.run?.id ?? id),
           before ?? '', update.closed ? '' : JSON.stringify(room), room.expires,
-          JSON.stringify({room, update}), limit, deadline, Math.min(room.expires, now + 30000), ids ? JSON.stringify(ids) : '')
+          JSON.stringify({room, update}), limit, deadline, Math.min(room.expires, now + 30000), ids ? JSON.stringify(ids) : '',
+          room.run?.next === 'full' ? 1 : 0, replay)
         if (ok === 1) return { room, result }
         if (ok === -1) throw new Refusal('All rooms busy. Try again shortly or play solo.')
         if (ok === -3) throw new Refusal('Line has moved.')

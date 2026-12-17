@@ -119,7 +119,7 @@ export function createService({
     }
     if (ws.inLodge) return lobby.receive(ws,m)
     if (!ws.room) {
-      if (m.type === 'lodge' && store.crowd) return lobby.enter(ws)
+      if (m.type === 'lodge' && store.crowd) return lobby.enter(ws, undefined, m.full === true)
       if (!['create','join'].includes(m.type)) throw new Refusal('Join first.')
       return enter(ws, m)
     }
