@@ -49,6 +49,8 @@ export async function lodge(floor, interact) {
   ])
   const art = await image('art/square.webp')
   const map = floor.querySelector('#map')
+  const dismiss = floor.querySelector('#closeMap')
+  let cursor
   const mini = map.querySelector('canvas').getContext('2d')
   const me = elf(1500, 1530)
   const guests = new Map()
@@ -69,19 +71,30 @@ export async function lodge(floor, interact) {
   }
 
   function closeMap() {
+    if (dismiss.hidden) return
+    if (document.activeElement === dismiss) map.focus()
+    dismiss.hidden = true
+    cursor = null
     map.classList.remove('big')
     map.setAttribute('aria-expanded', 'false')
+    map.setAttribute('aria-label', 'Open map')
+    lastMap = -Infinity
   }
 
   floor.onclick = event => {
     const id = event.target.closest('button')?.id
+    if (id === 'closeMap') return closeMap()
     if (id === 'map') {
       if (!map.classList.contains('big')) {
+        dismiss.hidden = false
+        held.clear()
+        if (!event.detail) cursor = floorPoint(me.x, me.y)
         map.classList.add('big')
         map.setAttribute('aria-expanded', 'true')
+        map.setAttribute('aria-label', 'Choose a destination. Move with arrows, Enter to walk, Escape to close.')
         lastMap = -Infinity
         return
-      }
+      } else if (cursor) go(cursor.x, cursor.y)
       if (event.detail) {
         const rect = map.getBoundingClientRect()
         go((event.clientX - rect.left) * side / rect.width, (event.clientY - rect.top) * side / rect.height)
@@ -111,17 +124,31 @@ export async function lodge(floor, interact) {
   const keyOf = e => e.key.length === 1 ? e.key.toLowerCase() : e.key
   window.addEventListener('keydown', event => {
     const key = keyOf(event)
+    if (key === 'Escape' && !dismiss.hidden) return closeMap()
     if (!directions.has(key) || event.altKey || event.ctrlKey || event.metaKey ||
         floor.hidden || document.querySelector('dialog[open]')) return
     event.preventDefault()
+    if (!dismiss.hidden) {
+      const [dx, dy] = directions.get(key)
+      const point = cursor || me
+      cursor = floorPoint(point.x + dx * 160, point.y + dy * 160)
+      map.focus()
+      lastMap = -Infinity
+      return
+    }
     if (event.repeat) return
-    closeMap()
     held.set(key, directions.get(key))
     steer()
   })
   window.addEventListener('keyup', event => held.delete(keyOf(event)))
   window.addEventListener('blur', () => held.clear())
   document.addEventListener('pointerdown', () => held.clear())
+  map.addEventListener('focusout', event => {
+    if (event.relatedTarget !== dismiss) closeMap()
+  })
+  dismiss.addEventListener('focusout', event => {
+    if (event.relatedTarget !== map) closeMap()
+  })
 
   function steer() {
     if (!held.size) return
@@ -242,6 +269,30 @@ export async function lodge(floor, interact) {
     mini.lineWidth = 29
     mini.strokeStyle = '#092349'
     mini.strokeRect(cameraX, cameraY, canvas.width, 1250)
+    if (cursor) {
+      mini.beginPath()
+      mini.arc(cursor.x, cursor.y, 115, 0, Math.PI * 2)
+      mini.strokeStyle = '#fff'
+      mini.lineWidth = 52
+      mini.stroke()
+      mini.strokeStyle = '#ba163b'
+      mini.lineWidth = 30
+      mini.stroke()
+    }
+  }
+
+  function express(elapsed, reduced) {
+    // Each carriage appears on the snow under the tree, clear of the fence.
+    const engine = reduced ? 745 : Math.min(745, 325 + elapsed * .38) + Math.max(0, elapsed - 4400) * 1.45
+    for (let i = 3; i >= 0; i--) {
+      const x = engine - i * 116
+      if (x < 322 || x > 2670) continue
+      ctx.save()
+      ctx.globalAlpha = reduced ? 1 : Math.min(1, (x - 322) / 80, (2670 - x) / 130)
+      shadow(x, 1150, i ? 96 : 132)
+      icon(0, !i ? 4 : i % 2 ? 6 : 7, x, 1150, i ? 85 : 113)
+      ctx.restore()
+    }
   }
 
   function draw(ms, outfit, mouth, reduced, room, view) {
@@ -290,20 +341,20 @@ export async function lodge(floor, interact) {
       if (guest.x > cameraX - 120 && guest.x < cameraX + canvas.width + 120 &&
           guest.y > cameraY - 10 && guest.y < cameraY + 1400) visible.push(guest)
     }
+    const elapsed = ms - train
+    const passing = elapsed >= 0 && elapsed < 6100 ? { y: 1150 } : null
+    if (passing) visible.push(passing)
     for (const actor of visible.sort((a, b) => a.y - b.y)) {
+      if (actor === passing) {
+        express(elapsed, reduced)
+        continue
+      }
       drawElf(actor, actor === me ? outfit : actor.look, (ms + ((actor.seed ?? 0) + 2) * 1466) % 4950 < 145, reduced)
     }
     tag.style.left = (me.x - cameraX) * 100 / canvas.width + '%'
     tag.style.top = (me.y - cameraY - 185) / 12.5 + '%'
     sparks(270, 520, ms - jingled, reduced)
     sparks(me.x, me.y - 115, ms - reward, reduced)
-    const elapsed = ms - train
-    if (elapsed >= 0 && elapsed < 6100) {
-      const x = reduced ? 590 : Math.min(700, -90 + elapsed * .5) + Math.max(0, elapsed - 4400) * 1.6
-      shadow(x, 1150, 132)
-      icon(0, 4, x, 1150, 113)
-      for (let i = 1; i <= 3; i++) icon(0, i % 2 ? 6 : 7, x - i * 116, 1150, 85)
-    }
     drawMap(ms)
   }
 

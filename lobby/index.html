@@ -23,16 +23,17 @@
     </header>
     <section class="room" aria-label="Elf Lodge">
       <div id="floor">
-        <button class="spot" id="tree" aria-label="Jingle the tree"><span class="bell"></span></button>
+        <button class="spot" id="tree" aria-label="Ring the tree bell"><span><i class="bell"></i>Tree</span></button>
         <button class="spot" id="door" aria-label="See who's in the warehouse" aria-haspopup="dialog">
           <span>Warehouse<small id="inside"></small></span>
         </button>
         <button class="spot" id="shop" aria-label="Visit Mrs Claus’s wardrobe" aria-haspopup="dialog">
           <span>Wardrobe</span>
         </button>
-        <button class="spot" id="presents" aria-label="Open a present under the tree"><i class="parcel"></i></button>
+        <button class="spot" id="presents" aria-label="Start the toy train"><span><i class="engine"></i>Train</span></button>
         <canvas width="1000" height="1250" aria-hidden="true"></canvas>
-        <button id="map" aria-label="Open map, then tap a destination" aria-expanded="false"><canvas width="200" height="200" aria-hidden="true"></canvas></button>
+        <button id="map" aria-label="Open map" aria-expanded="false"><canvas width="200" height="200" aria-hidden="true"></canvas></button>
+        <button id="closeMap" class="round" aria-label="Close map" hidden>×</button>
         <b id="you" aria-hidden="true">YOU</b>
         <div id="hint" role="status">Tap the floor to walk</div>
       </div>
@@ -70,7 +71,7 @@
       <button id="join" class="primary">Join queue</button>
     </section>
     <section id="controls" hidden>
-      <p>The other elves and shifts are simulated. Tap to walk or use the arrow keys. Visit the bell, presents and wardrobe.</p>
+      <p>The other elves and shifts are simulated. Tap to walk, use WASD or the arrows, or pick a spot on the map.</p>
       <button id="full" class="choice"></button>
       <button id="crowd" class="choice">Simulate 100 elves</button>
       <button id="priority" class="choice" aria-pressed="false">Demo priority</button>
@@ -80,7 +81,7 @@
     </section>
     <section id="welcome" hidden>
       <p>Join the queue for a warehouse shift. You can explore or change outfits while you wait. Your turn starts automatically.</p>
-      <p>Tap the floor or use the arrow keys. Ring the bell, open a present or visit Mrs Claus.</p>
+      <p>Tap to walk, use WASD or the arrows, or pick a spot on the map. Ring the tree bell, start the toy train or visit Mrs Claus.</p>
       <p id="population"></p>
     </section>
     <div id="place"></div>
