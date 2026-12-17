@@ -274,7 +274,9 @@ document.addEventListener('keydown', event => {
 })
 Promise.all([$('sprites').decode(), $('stations').decode(), $('poses').decode(), $('extras').decode()]).then(() => {
   setText('start', '▶  Play tutorial')
+  for (const id of ['start', 'practice', 'watch', 'resume']) $(id).disabled = false
+}).catch(() => {
+  setText('start', 'Reload to try again')
+  $('start').onclick = () => location.reload()
   $('start').disabled = false
-  $('practice').disabled = false
-  $('watch').disabled = false
-}).catch(() => { setText('start', 'Reload to try again') })
+})
