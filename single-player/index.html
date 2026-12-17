@@ -22,8 +22,12 @@
     <h1><img src="../assets/title.webp" alt="The Night Before Shipmas"></h1>
     <img class="hero" src="../assets/elf.webp" alt="">
     <div class="menu">
+      <div class="level-label" id="intro">Level 1 · Tutorial · 24s</div>
       <button id="start" class="primary" disabled>Loading…</button>
-      <button id="help" class="secondary">How to play</button>
+      <div class="menu-links">
+        <button id="help" class="secondary">How to play</button>
+        <button id="resume" class="secondary" hidden>Level 2</button>
+      </div>
       <p id="pitch">Wrap a toy. Catch the beat. Load the sleigh!</p>
     </div>
   </main>
@@ -76,16 +80,19 @@
   </dialog>
   <main id="finish" class="screen" hidden>
     <div class="card">
+      <div class="level-label" id="completed"></div>
       <i class="sprite bell"></i>
       <h2 id="result"></h2>
       <p id="tally"></p>
       <p id="tip"></p>
+      <button id="next" class="primary" hidden>Level 2 · Full shift</button>
       <button id="again" class="primary">Play again</button>
       <button class="secondary" id="back">Title screen</button>
     </div>
   </main>
   <img id="sprites" src="../assets/sprites.webp" hidden alt="">
   <img id="poses" src="../assets/poses.webp" hidden alt="">
+  <img id="extras" src="../assets/workshop.webp" hidden alt="">
   <img id="stations" src="../assets/stations.webp" hidden alt="">
 </body>
 </html>

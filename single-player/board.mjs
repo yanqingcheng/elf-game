@@ -1,9 +1,10 @@
-import { BOARD, at, directions } from '../shared/warehouse.mjs'
+import { BOARD as workshop, at, directions } from '../shared/warehouse.mjs'
 
 const unit = 160
 const center = n => unit * (n + .5)
 const sprite = { down: 0, right: 1, left: 1, up: 2, bear: 3, train: 4, sleigh: 5, red: 6, blue: 7, bell: 8 }
-const giftArt = item => sprite[item.paper || item.toy]
+const extra = { doll:0, piano:1, green:3, gold:4 }
+const giftArt = item => item.paper || item.toy
 
 function tile(ctx, x, y, inset, color, stroke = 0) {
   const side = unit - inset * 2
@@ -19,7 +20,7 @@ function tile(ctx, x, y, inset, color, stroke = 0) {
   }
 }
 
-function floor(canvas) {
+function floor(canvas, BOARD) {
   const ice = document.createElement('canvas')
   ice.width = canvas.width
   ice.height = canvas.height
@@ -58,9 +59,14 @@ function floor(canvas) {
   return ice
 }
 
-export function createBoard(canvas, sprites, stations, poses) {
+export function createBoard(canvas, sprites, stations, poses, { board:BOARD = workshop, extras } = {}) {
+  const bays = BOARD.bays ?? [BOARD.bay]
+  const fixtures = [...BOARD.stations, BOARD.factory, ...bays]
+  const width = unit * BOARD.width, height = unit * BOARD.height
+  if (canvas.width !== width) canvas.width = width
+  if (canvas.height !== height) canvas.height = height
   const ctx = canvas.getContext('2d')
-  const ice = floor(canvas)
+  const ice = floor(canvas, BOARD)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   function icon(sheet, index, x, y, size, flip = false, rotation = 0) {
     const columns = sheet === stations ? 2 : 3
@@ -69,9 +75,16 @@ export function createBoard(canvas, sprites, stations, poses) {
     ctx.translate(x, y)
     if (!reduced.matches) ctx.rotate(rotation)
     if (flip) ctx.scale(-1, 1)
-    ctx.drawImage(sheet, index % columns * cell, Math.floor(index / columns) * cell,
-      cell, cell, -size / 2, -size / 2, size, size)
+    const row = Math.floor(index / columns)
+    const top = sheet === extras ? [0, 415, 794][row] : row * cell
+    const h = sheet === extras ? [414, 378, 418][row] : cell
+    ctx.drawImage(sheet, index % columns * cell, top,
+      cell, h, -size / 2, -size / 2, size, size)
     ctx.restore()
+  }
+  function giftIcon(art, ...args) {
+    if (Object.hasOwn(extra, art)) icon(extras, extra[art], ...args)
+    else icon(sprites, sprite[art], ...args)
   }
   function shadow(x, y, radius) {
     ctx.beginPath()
@@ -129,7 +142,10 @@ export function createBoard(canvas, sprites, stations, poses) {
 
     const tx = center(target.x), ty = center(target.y)
     tile(ctx, tx, ty, 6, '#ffe48a')
-    for (const point of [...BOARD.stations, BOARD.factory, BOARD.bay]) {
+    for (const wall of BOARD.walls ?? []) {
+      icon(extras, wall.y === 0 ? 5 : 2, center(wall.x), center(wall.y), 156)
+    }
+    for (const point of fixtures) {
       const x = center(point.x), y = center(point.y)
       shadow(x, y + 58, 66)
       if (point === BOARD.factory) {
@@ -143,26 +159,30 @@ export function createBoard(canvas, sprites, stations, poses) {
         ctx.lineWidth = 6
         ctx.strokeStyle = '#fff6ad'
         ctx.stroke()
-      } else if (point === BOARD.bay) {
-        const delivery = effects.get('deliver')
-        const load = progress('deliver', 175)
+      } else if (bays.includes(point)) {
+        const active = sleigh && at(sleigh.bay ?? BOARD.bay)(point)
+        const last = effects.get('deliver')
+        const delivery = last && at(last.bay ?? BOARD.bay)(point) ? last : null
+        const load = delivery ? progress('deliver', 175) : 1
         const departure = delivery && !reduced.matches ? Math.min(1, Math.max(0, (ms - delivery.start - 175) / 440)) : 1
-        tile(ctx, x, y, 15, '#19466a')
-        icon(stations, 3, x, y, 164)
-        if (sleigh || departure < 1) {
+        tile(ctx, x, y, 15, active ? '#ffbb42' : '#19466a')
+        if (point === bays[1]) icon(extras, 8, x, y, 158)
+        else icon(stations, 3, x, y, 164)
+        if (active || departure < 1) {
           const arrival = progress('arrive', 300)
-          const lift = sleigh ? (1 - arrival) ** 2 : departure ** 2
+          const lift = active ? (1 - arrival) ** 2 : departure ** 2
           icon(sprites, sprite.sleigh, x + lift * 110, y + 20 - lift * 195, 150)
         }
         if (load < 1 && delivery.carried) {
           const parcel = delivery.carried
-          icon(sprites, parcel.art, parcel.x + (x - parcel.x) * load,
+          giftIcon(parcel.art, parcel.x + (x - parcel.x) * load,
             parcel.y + (y - parcel.y) * load, 102 - 58 * load)
         }
-        if (view.score && !sleigh && departure > .4) icon(sprites, sprite.bell, x, y + 18, 89, false, pulse * .25)
+        if (delivery && !sleigh && departure > .4) icon(sprites, sprite.bell, x, y + 18, 89, false, pulse * .25)
         if (load === 1) burst(x, y, departure)
       } else {
-        icon(stations, point.paper === 'red' ? 0 : 1, x, y - 5, 165)
+        if (point.paper === 'green' || point.paper === 'gold') icon(extras, point.paper === 'green' ? 6 : 7, x, y - 5, 156)
+        else icon(stations, point.paper === 'red' ? 0 : 1, x, y - 5, 165)
       }
     }
 
@@ -181,10 +201,10 @@ export function createBoard(canvas, sprites, stations, poses) {
       const t = progress('place', 205)
       if (t < 1 && placing.carried && at(target)(gift)) {
         const hand = placing.carried
-        icon(sprites, giftArt(gift), hand.x + (x - hand.x) * t,
+        giftIcon(giftArt(gift), hand.x + (x - hand.x) * t,
           hand.y + (y - hand.y) * t - 28 * Math.sin(t * Math.PI), 100 + t * 28)
       } else {
-        icon(sprites, giftArt(gift), x, y, 128)
+        giftIcon(giftArt(gift), x, y, 128)
       }
     }
 
@@ -218,7 +238,7 @@ export function createBoard(canvas, sprites, stations, poses) {
       const scale = 100 - 22 * tuck + Math.sin(turn * Math.PI) * 23
       carried = { x: tx + (gx - tx) * pickup, y: ty + (gy - ty) * pickup, art: giftArt(elf.held) }
       if (pickup === 1) shadow(gx, head + 15, 35)
-      icon(sprites, carried.art, carried.x, carried.y, scale, false, bump * .3)
+      giftIcon(carried.art, carried.x, carried.y, scale, false, bump * .3)
       burst(gx, gy, turn)
     }
     if (airborne) {
@@ -227,7 +247,7 @@ export function createBoard(canvas, sprites, stations, poses) {
       const gx = origin.x + (center(to.x) - origin.x) * flight
       const gy = origin.y + (center(to.y) - origin.y) * flight
       shadow(gx, gy + 49, 35)
-      icon(sprites, giftArt(airborne), gx, Math.max(58, gy - 140 * Math.sin(flight * Math.PI)),
+      giftIcon(giftArt(airborne), gx, Math.max(58, gy - 140 * Math.sin(flight * Math.PI)),
         114, false, Math.PI * 2 * flight)
     }
   }

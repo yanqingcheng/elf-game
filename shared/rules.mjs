@@ -7,9 +7,10 @@ export const RULES_VERSION = 2
 const timing = roundTiming('short')
 const shippingBeat = timing.stocking.offsets.length
 const totalBeats = shippingBeat + timing.shipping.offsets.length
+const short = { BOARD, obstruction, canLand, throwZone, shippingBeat, totalBeats }
 
 // Mulberry32. Store the cursor in the snapshot so a replay can resume mid-round.
-function choose(state, options) {
+export function choose(state, options) {
   let t = state.rng = (state.rng + 0x6D2B79F5) >>> 0
   t = Math.imul(t ^ t >>> 15, t | 1)
   t ^= t + Math.imul(t ^ t >>> 7, t | 61)
@@ -17,13 +18,17 @@ function choose(state, options) {
   return options[Math.floor(fraction * options.length)]
 }
 
-export function createGame(seed = 1) {
+export function createState(seed, board, version) {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new RangeError('Use a uint32 seed')
-  const state = {
-    version: RULES_VERSION, seed, rng: seed, beat: -1, phase: 'stocking', score: 0,
-    elf: { ...BOARD.outlet, facing: 'left', held: null },
+  return {
+    version, seed, rng: seed, beat: -1, phase: 'stocking', score: 0,
+    elf: { ...board.outlet, facing: 'left', held: null },
     gifts: [], order: null, incoming: [], shipped: [],
   }
+}
+
+export function createGame(seed = 1) {
+  const state = createState(seed, BOARD, RULES_VERSION)
   const left = choose(state, ['train', 'bear'])
   state.gifts = [
     { id: 1, toy: left, paper: null, x: 1, y: 4 },
@@ -49,24 +54,26 @@ export function visibleElf(elf) {
   return { ...elf, held: elf.held && visibleGift(elf.held) }
 }
 
-export function playerView(state) {
+export function playerView(state, level = short) {
   const { phase, beat, score, elf, gifts, order } = state
-  const distance = Math.abs(elf.x - BOARD.bay.x) + Math.abs(elf.y - BOARD.bay.y)
+  const bay = state.bay ?? level.BOARD.bay
+  const distance = Math.abs(elf.x - bay.x) + Math.abs(elf.y - bay.y)
   return {
     phase, beat, score,
     elf: visibleElf(elf),
     target: ahead(elf),
     gifts: gifts.map(gift => ({ x: gift.x, y: gift.y, ...visibleGift(gift) })),
     sleigh: phase === 'shipping' && order
-      ? { remaining: totalBeats - beat, order: distance === 1 ? { ...order } : null }
+      ? { remaining: level.totalBeats - beat, order: distance === 1 ? { ...order } : null }
       : null,
-    throwZone: throwZone(state).map(cell => ({ ...cell })),
+    throwZone: level.throwZone(state).map(cell => ({ ...cell })),
   }
 }
 
 const blocked = reason => ({ type: 'blocked', reason })
 
-function use(state, elf, target) {
+function use(state, elf, target, level) {
+  const { BOARD, obstruction, canLand } = level
   const { gifts, order } = state
   const { held } = elf
   const tile = obstruction(state, target)
@@ -82,7 +89,8 @@ function use(state, elf, target) {
     return { type: 'wrap' }
   }
   if (tile === 'bay') {
-    if (state.phase !== 'shipping' || !order || order.toy !== held.toy || order.paper !== held.paper) {
+    if (state.phase !== 'shipping' || !order || !at(state.bay ?? BOARD.bay)(target) ||
+        order.toy !== held.toy || order.paper !== held.paper) {
       return { type: 'reject' }
     }
     state.shipped.push(held)
@@ -99,7 +107,8 @@ function use(state, elf, target) {
   return { type: 'place' }
 }
 
-function act(state, action, elf = state.elf) {
+function act(state, action, elf = state.elf, level = short) {
+  const { obstruction, throwZone } = level
   if (Object.hasOwn(directions, action)) {
     elf.facing = action
     const target = ahead(elf)
@@ -108,7 +117,7 @@ function act(state, action, elf = state.elf) {
     Object.assign(elf, target)
     return { type: 'move' }
   }
-  if (action === 'use') return use(state, elf, ahead(elf))
+  if (action === 'use') return use(state, elf, ahead(elf), level)
   if (action === 'unwrap') {
     if (!elf.held?.paper) return blocked('bare')
     elf.held.paper = null
@@ -126,12 +135,13 @@ function act(state, action, elf = state.elf) {
   throw new RangeError('Unknown action: ' + action)
 }
 
-function soloActions(state, intents) {
+function soloActions(state, intents, act) {
   return intents.length ? [act(state, intents[0].action)] : []
 }
 
 // The caller owns tap timing. Warning and count-in consume no playable beats.
-export function step(previous, beatIndex, intents = [], resolve = soloActions) {
+export function step(previous, beatIndex, intents = [], resolve = soloActions, level = short) {
+  const { BOARD, shippingBeat, totalBeats, canLand } = level
   if (previous.phase === 'finished' || beatIndex <= previous.beat) {
     return { state: previous, events: [] }
   }
@@ -143,7 +153,7 @@ export function step(previous, beatIndex, intents = [], resolve = soloActions) {
     state.phase = 'shipping'
     events.push({ type: 'phase', phase: state.phase }, { type: 'arrive' })
   }
-  events.push(...resolve(state, intents, act))
+  events.push(...resolve(state, intents, (game, action, elf) => act(game, action, elf, level)))
   if (state.incoming[0]?.beat <= beatIndex && canLand(state, BOARD.outlet)) {
     const { gift } = state.incoming.shift()
     state.gifts.push({ ...gift, ...BOARD.outlet })

@@ -147,3 +147,22 @@ kbd{margin-left:5px;font:inherit;font-size:12px;opacity:.8}
   dialog p{margin:0}
   dialog .primary{font-size:17px;min-width:160px}
 }
+/* Solo progression. The co-op client shares the original board and controls. */
+.level-label{font-size:14px;color:#ffe98c;text-shadow:0 2px 4px #06153d;letter-spacing:.09em;text-transform:uppercase}
+.menu-links{display:flex;gap:10px}
+#next{font-size:clamp(18px,2.8dvh,24px);padding-inline:16px}
+#completed{font-size:12px}
+#game[data-level=full] .frame{width:min(var(--w),calc(var(--room) * 7 / 9))}
+#game[data-level=full] .frame{border-color:#a8fff0;box-shadow:0 0 0 3px #0c5359,0 6px 17px #021731}
+#game[data-level=full] #ticket{font-size:clamp(13px,3.9vw,16px)}
+.sprite:is(.doll,.piano,.green,.gold){background-image:url(../assets/workshop.webp)}
+.doll{background-position:0 0}.piano{background-position:50% 0}
+.green{background-position:0 47%}.gold{background-position:50% 47%}
+@media(max-height:670px){#home .menu{gap:9px}.level-label{font-size:12px}#home .hero{width:min(71vw,36dvh)}}
+@media(max-height:520px){#home h1{width:min(79vw,40dvh)}#home .hero{width:min(56vw,31dvh)}.card{gap:9px;padding:15px}.card i{width:63px;height:63px}}
+@media (max-height:480px) and (min-aspect-ratio:3/2){
+  #game[data-level=full] .frame{width:min(100%,calc((100dvh - var(--bottom) - 16px) * 7 / 9))}
+  #home h1,#home .hero{width:min(38vw,57dvh)}
+  #finish .card{gap:5px;padding:10px 18px}#finish .card i{display:none}
+  #finish .card button{padding-block:4px}#finish .card p{line-height:1.15}
+}

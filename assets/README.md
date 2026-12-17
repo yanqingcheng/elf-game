@@ -1,7 +1,7 @@
 # Art for The Night Before Shipmas
 
 The built-in ImageGen tool made these original illustrations. The game uses
-WebP copies with the same framing. All three atlases are 1254 px square. The
+WebP copies with the same framing. All four atlases are 1254 px square. The
 board renderer draws individual cells. Keep the two parcels
 the same shape and use only the paper to choose between them.
 
@@ -10,10 +10,21 @@ the same shape and use only the paper to choose between them.
 | [Sprites](sprites.webp) | Elf front, right and back. Bear, train and sleigh. Red stripes, blue dots and bell. |
 | [Poses](poses.webp) | Front, right and back for each row. Running, carrying and running with a gift. |
 | [Stations](stations.webp) | Red and blue paper. Conveyor and sleigh bay. |
+| [Full workshop](workshop.webp) | Doll, piano and crate. Green trees, gold stars and fir. Matching rolls and second arch. |
 
 The interface uses [Nunito](fonts/nunito.woff2) under the [SIL Open Font License](fonts/OFL.txt).
 
 ## ImageGen prompts
+
+### workshop.webp
+
+Reference images [sprites.webp](sprites.webp) and [stations.webp](stations.webp).
+
+Use case: precise-object-edit. Asset type: an expansion sprite sheet for the same original Christmas rhythm game as these two provided sprite atlases. Output a NEW square transparent 3 by 3 atlas. Exact same richly painted, hand inked, very dark indigo outlines, highlights, jewel-tone enamel colours, bold chunkiness, cute arcade icons readable at 32px. Match the framing, scale, angle and ink in my two sheets. Exactly nine complete isolated single objects, one centered in each cell of a strictly regular invisible 3-column, 3-row grid of squares. No text, no scene, no watermarks, no shadow on ground, no panel, no lines between cells. Transparent margins around every object, with visible clear space between and outside them. Do not include any elf.
+ROW 1 left to right: (1) a cute little toy rag doll with brown skin, two chunky black curly pigtails and a very pink bow and vivid pink flared dress with white lace, seated, clearly a doll; (2) a chunky glossy royal purple toy upright piano with a bold band of white and black piano keys seen very clearly on the front and gold feet; (3) one large closed wooden shipping crate with dark diagonal planks forming an X, metal studded corners, dusting of snow.
+ROW 2 left to right: (1) the exact cubical wrapped gift from the first supplied atlas with SAME big gold bow, now in emerald GREEN paper printed with large white Christmas fir TREE silhouettes; (2) that identical shaped cubical gift in golden YELLOW paper printed with large clearly visible deep PURPLE five-point STARS, same big bow; (3) a short frosted evergreen tree with glowing string lights in a wooden planter with a bright red bow.
+ROW 3 left to right: (1) the exact same wooden paper roll counter with scissors from the second atlas in this smaller cell, paper colour emerald GREEN with bold chunky WHITE CHRISTMAS TREE silhouettes; (2) that exact same wrapping counter but golden YELLOW paper with bold dark PURPLE five-point STARS; (3) a beautiful second candy arch dock like the supplied fourth icon from the second reference, but with BLUE and white peppermint striped posts and a golden star on top, garland, snow, open empty center.
+The two package paper patterns must exactly match their corresponding wrapping benches. No overlaps or cropped edges. Straight-on and slightly from above. Full transparent background.
 
 ### poses.webp
 

@@ -3,6 +3,32 @@ import test from 'node:test'
 import { audibleMs, createRhythm } from './index.mjs'
 import { frameAt, judgeAt } from './timeline.mjs'
 
+test('each level counts the current beat down to one and clears the display while frozen', () => {
+  for (const [length, stock, ship, warning, landing, end] of [
+    ['short', 16, 32, 8000, 11200, 24000],
+    ['full', 96, 224, 48000, 51200, 140800],
+  ]) {
+    const frame = ms => frameAt(ms, { length })
+    for (const ms of [-1, warning, landing - 1200, landing - 1, end]) {
+      assert.equal(frame(ms).remaining, 0)
+      assert.equal(frame(ms).open, false)
+      assert.equal(judgeAt(ms, { length }).reason, 'frozen')
+    }
+    assert.equal(frame(warning).phase, 'warning')
+    assert.equal(frame(landing - 1200).count, 3)
+    assert.equal(frame(end).phase, 'finish')
+    assert.equal(frame(end).closedBeat, stock + ship - 1)
+    for (let beat = 0; beat < stock + ship; beat++) {
+      const at = beat < stock ? beat * 500 : landing + (beat - stock) * 400
+      assert.equal(frame(at).remaining, (beat < stock ? stock : stock + ship) - beat)
+      assert.equal(frame(at).beat, beat)
+      assert.equal(frame(at).travel, 1)
+      assert.equal(frame(at).open, true)
+      assert.equal(judgeAt(at, { length }).beat, beat)
+    }
+  }
+})
+
 test('only the 48 playable contacts accept taps, including the edges of each window', () => {
   for (let beat = 0; beat < 48; beat++) {
     const at = beat < 16 ? 500 * beat : 11200 + 400 * (beat - 16)
@@ -131,6 +157,33 @@ test('silence still supports delayed DOM input, one action per beat, skips and c
   assert.equal(rhythm.judge(now).reason, 'frozen')
 })
 
+test('silent playback moves from tutorial to full round and back without sharing tap history', async t => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const rhythm = createRhythm()
+  await rhythm.start('short')
+  now = 1500 + 23600
+  assert.equal(rhythm.judge(now).beat, 47)
+  rhythm.stop()
+  await rhythm.start('full')
+  assert.equal(rhythm.frame().count, 3)
+  now += 1500
+  assert.equal(rhythm.frame().remaining, 96)
+  assert.equal(rhythm.judge(now).accepted, true)
+  now += 51200
+  assert.equal(rhythm.frame().remaining, 224)
+  assert.equal(rhythm.judge(now - 1).reason, 'frozen')
+  assert.equal(rhythm.judge(now).beat, 96)
+  now += 89200
+  assert.equal(rhythm.judge(now).beat, 319)
+  now += 400
+  assert.equal(rhythm.frame().phase, 'finish')
+  await rhythm.start()
+  now += 1500
+  assert.equal(rhythm.frame().remaining, 16)
+  assert.equal(rhythm.judge(now).accepted, true)
+})
+
 test('the score follows visible gifts, shares mute with the bell and stops on replay', async t => {
   // Real arrangement and renderer. Record the buffers and faders sent to Web Audio.
   const gains = [], sources = []
@@ -193,4 +246,24 @@ test('the score follows visible gifts, shares mute with the bell and stops on re
   await rhythm.start()
   assert.ok(previous.every(node => node.stopped))
   assert.equal(rhythm.frame().beat, -1)
+
+  const unlocked = clock
+  const tutorial = sources.slice()
+  await rhythm.start('full')
+  assert.equal(clock, unlocked)
+  assert.ok(tutorial.every(node => node.stopped))
+  const full = sources.slice(tutorial.length)
+  assert.equal(full.length, 15) // Three pages of five parts.
+  clock.currentTime = full[0].at + 1.51
+  assert.equal(rhythm.frame().remaining, 96)
+  clock.currentTime = full[0].at + 2.4
+  for (const node of full.slice(0, 5)) node.onended()
+  const playing = sources.slice(tutorial.length + 5)
+  assert.equal(playing.length, 15)
+  const beforeReplay = sources.length
+  await rhythm.start('short')
+  assert.equal(clock, unlocked)
+  assert.ok(playing.every(node => node.stopped && !node.onended))
+  assert.equal(sources.length - beforeReplay, 3)
+  assert.equal(sources[beforeReplay].buffer, sources[0].buffer)
 })

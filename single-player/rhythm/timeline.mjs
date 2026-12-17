@@ -2,17 +2,30 @@ import { roundTiming } from '../../music/timing.mjs'
 
 // Milliseconds relative to the first playable downbeat. The opening knocks and
 // the mid-round count-in are audible pulses, never playable beats.
-const { stocking, warning, countIn, shipping } = roundTiming('short')
-const stockPeriod = 60000 / stocking.bpm
-const shipPeriod = 60000 / shipping.bpm
-export const openingMs = 3 * stockPeriod
-const beats = [...stocking.offsets, ...shipping.offsets]
-const pulses = [
-  -openingMs, -2 * stockPeriod, -stockPeriod,
-  ...stocking.offsets, ...countIn, ...shipping.offsets,
-]
+const schedules = new Map()
+function schedule(length = 'short') {
+  if (!schedules.has(length)) {
+    const timing = roundTiming(length)
+    const { stocking, countIn, shipping } = timing
+    const stockPeriod = 60000 / stocking.bpm
+    const shipPeriod = 60000 / shipping.bpm
+    const beats = [...stocking.offsets, ...shipping.offsets]
+    const pulses = [
+      -3 * stockPeriod, -2 * stockPeriod, -stockPeriod,
+      ...stocking.offsets, ...countIn, ...shipping.offsets,
+    ]
+    schedules.set(length, { ...timing, stockPeriod, shipPeriod, beats, pulses })
+  }
+  return schedules.get(length)
+}
 
-function phaseAt(ms) {
+export function openingFor(length) {
+  return -schedule(length).pulses[0]
+}
+
+export const openingMs = openingFor()
+
+function phaseAt(ms, { stocking, warning, countIn, shipping }) {
   if (ms < stocking.start) return 'ready'
   if (ms < warning) return 'stocking'
   if (ms < countIn[0]) return 'warning'
@@ -21,10 +34,14 @@ function phaseAt(ms) {
   return 'finish'
 }
 
-export function frameAt(ms, { leadMs = 125, lateMs = 90, usedBeat = -1 } = {}) {
-  const phase = phaseAt(ms)
+export function frameAt(ms, { length, leadMs = 125, lateMs = 90, usedBeat = -1 } = {}) {
+  const round = schedule(length)
+  const { stocking, shipping, warning, stockPeriod, shipPeriod, beats, pulses } = round
+  const phase = phaseAt(ms, round)
   const period = ms < warning ? stockPeriod : shipPeriod
   const beat = beats.findLastIndex(at => at <= ms)
+  const remaining = phase === 'stocking' ? stocking.offsets.length - beat
+    : phase === 'shipping' ? beats.length - beat : 0
   const closedBeat = beats.findLastIndex(at => at + lateMs < ms)
   const i = pulses.findLastIndex(at => at <= ms)
   const age = i < 0 ? Infinity : ms - pulses[i]
@@ -36,16 +53,18 @@ export function frameAt(ms, { leadMs = 125, lateMs = 90, usedBeat = -1 } = {}) {
   const pulse = Math.max(0, 1 - age / 180) ** 2
   const lead = until < leadMs ? 1 - until / leadMs : 0
   // Early taps belong to the upcoming beat, before the board has reached it.
-  const tap = judgeAt(ms, { lateMs })
+  const tap = judgeAt(ms, { length, lateMs })
   const open = tap.accepted && tap.beat > usedBeat
   let count = null
   if (phase === 'ready' && i >= 0) count = 3 - i
   if (phase === 'countIn') count = Math.ceil((shipping.start - ms) / period)
-  return { ms, phase, count, beat, closedBeat, period, progress, travel, open, pulse, lead }
+  return { ms, phase, count, beat, remaining, closedBeat, period, progress, travel, open, pulse, lead }
 }
 
-export function judgeAt(ms, { lateMs = 90 } = {}) {
-  const phase = phaseAt(ms)
+export function judgeAt(ms, { length, lateMs = 90 } = {}) {
+  const round = schedule(length)
+  const { beats } = round
+  const phase = phaseAt(ms, round)
   if (phase !== 'stocking' && phase !== 'shipping') {
     return { accepted: false, reason: 'frozen', beat: -1, errorMs: null }
   }

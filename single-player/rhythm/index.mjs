@@ -1,7 +1,7 @@
 import { rate } from '../../music/kit.mjs'
 import { createMusic } from '../../music/player.mjs'
 import { renderer } from '../../music/render.mjs'
-import { frameAt, judgeAt, openingMs } from './timeline.mjs'
+import { frameAt, judgeAt, openingFor } from './timeline.mjs'
 
 // An output timestamp pairs a sample reaching the speakers with a DOM time.
 // currentTime alone points ahead, to audio the device is still rendering.
@@ -30,6 +30,7 @@ function shipmentBell(context) {
 
 export function createRhythm({ leadMs = 125, lateMs = 90, delayMs = 0 } = {}) {
   const timing = { leadMs, lateMs }
+  const tracks = new Map()
   let context, output, music, bellBuffer, ringing
   let muted = false
   let run = 0
@@ -39,6 +40,7 @@ export function createRhythm({ leadMs = 125, lateMs = 90, delayMs = 0 } = {}) {
   function stop() {
     run++
     music?.stop()
+    music = null
     ringing?.stop()
     ringing = null
     audio = false
@@ -48,8 +50,10 @@ export function createRhythm({ leadMs = 125, lateMs = 90, delayMs = 0 } = {}) {
   }
 
   // Call from the start gesture. Keep one unlocked context across rounds.
-  async function start() {
+  async function start(length = 'short') {
+    const openingMs = openingFor(length)
     stop()
+    timing.length = length
     const round = run
     const Audio = globalThis.AudioContext ?? globalThis.webkitAudioContext
     if (Audio) {
@@ -63,12 +67,14 @@ export function createRhythm({ leadMs = 125, lateMs = 90, delayMs = 0 } = {}) {
     if (round !== run) return false
     audio = context?.state === 'running'
     if (audio) {
-      if (!music) {
+      if (!output) {
         output = context.createGain()
         output.gain.value = muted ? 0 : 1
         output.connect(context.destination)
-        music = createMusic(context, { destination: output })
       }
+      // Keep the rendered tutorial for replays. Only the active score streams.
+      if (!tracks.has(length)) tracks.set(length, createMusic(context, { length, destination: output }))
+      music = tracks.get(length)
       zero = music.start({ countIn: true }) * 1000
     } else {
       zero = performance.now() + openingMs
@@ -77,7 +83,7 @@ export function createRhythm({ leadMs = 125, lateMs = 90, delayMs = 0 } = {}) {
   }
 
   function time(now) {
-    if (zero === undefined) return -openingMs - 500
+    if (zero === undefined) return -openingFor(timing.length) - 500
     const ms = (audio ? audibleMs(context, now) - delayMs : now) - zero
     // Output timestamp estimates can jitter. Never rewind the board.
     elapsed = Math.max(elapsed, ms)
