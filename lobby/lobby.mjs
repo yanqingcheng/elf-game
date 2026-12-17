@@ -1,3 +1,4 @@
+import { liveLobby } from './live.mjs'
 import { createRehearsal } from './rehearsal.mjs'
 import { lodge } from './lodge.mjs'
 import { music } from './music.mjs'
@@ -5,7 +6,7 @@ import { wardrobe } from './progress.mjs'
 
 const $ = id => document.getElementById(id)
 const params = new URLSearchParams(location.search)
-let room = createRehearsal({ demo: params.get('demo') === '1', full: params.get('full') === '1' })
+const live = params.get('live') === '1'
 const player = wardrobe()
 const band = music($('sound'))
 const panel = $('panel')
@@ -13,7 +14,18 @@ const looks = [...document.querySelectorAll('[data-look]')]
 const labels = ['Evergreen', 'Sugar Plum', 'Snow Queen']
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 let start = performance.now(), hintUntil = 0, lastMix = -Infinity
-let scene, last, lastUpdate
+let scene, last, lastUpdate, lastReward, paused = false
+let room = live ? liveLobby(window, playing => {
+  paused = playing
+  band.pause(playing)
+  panel.close()
+  scene?.reset()
+  lastUpdate = null
+}) : createRehearsal({ demo: params.get('demo') === '1', full: params.get('full') === '1' })
+if (live) {
+  $('settings').setAttribute('aria-label', 'About the lodge')
+  $('mode').textContent = 'Connecting…'
+}
 const now = () => performance.now() - start
 const plural = count => count === 1 ? 'bell' : 'bells'
 
@@ -67,7 +79,7 @@ for (const [i, button] of looks.entries()) {
 function change(action) {
   panel.close()
   const ms = now()
-  if (action === 'skip') {
+  if (!live && action === 'skip') {
     const view = room.view(ms)
     start -= (view.state === 'admitted' ? view.endsAt : view.nextStart) - ms
   } else {
@@ -76,14 +88,16 @@ function change(action) {
   update()
 }
 
-$('settings').onclick = () => openPanel('controls', 'Rehearsal')
+$('settings').onclick = () => {
+  if (scene) openPanel(live ? 'welcome' : 'controls', live ? 'Elf Lodge' : 'Rehearsal')
+}
 $('full').onclick = () => {
   const view = room.view(now())
-  if (view.state !== 'idle' && view.state !== 'returned') return
+  if (live || view.state !== 'idle' && view.state !== 'returned') return
   panel.close()
   room = createRehearsal({ demo: view.demo, full: !view.full })
   start = performance.now()
-  last = lastUpdate = null
+  last = lastUpdate = lastReward = null
   scene.reset()
   hint(view.full ? 'Two elves per shift' : 'Three rooms, eight elves each')
   update()
@@ -94,7 +108,7 @@ $('disconnect').onclick = () => change('disconnect')
 $('queue').onclick = () => change($('queue').dataset.action)
 $('join').onclick = () => change($('join').dataset.action)
 window.addEventListener('keydown', event => {
-  if (!scene || panel.open || $('floor').hidden || !event.key.startsWith('Arrow')) return
+  if (!scene || paused || panel.open || $('floor').hidden || !event.key.startsWith('Arrow')) return
   event.preventDefault()
   scene.step(event.key)
 })
@@ -106,11 +120,12 @@ function transition(view) {
     scene.reset()
     $('picture').className = state === 'admitted' ? 'sleigh' : 'parcel'
     $('title').textContent = state === 'admitted' ? 'Shift ' + view.round : 'Disconnected'
-    $('crew').textContent = state === 'admitted' ? view.roster.join(' · ') : 'Your place has been released.'
+    $('crew').textContent = state === 'admitted' ? view.roster.join(' · ') : live ? 'Waiting for the warehouse connection.' : 'Your place has been released.'
     $('practice').hidden = state !== 'admitted'
     if (state === 'admitted') band.jingle(67, 74, 79)
   }
-  if (state === 'returned') {
+  if (state === 'returned' && result.round !== lastReward) {
+    lastReward = result.round
     panel.close()
     const unlock = !player.unlocked(2)
     player.award(result)
@@ -122,44 +137,65 @@ function transition(view) {
     band.jingle(74, 79)
     hint('Explore while you wait!')
   }
-  if (state === 'idle' && last === 'queued') hint('You’re out of the queue.')
+  if ((state === 'idle' || state === 'returned') && last === 'queued') hint('You’re out of the queue.')
   if (state === 'idle' && last === 'disconnected') hint('Welcome back! Join when you’re ready.')
   last = state
+}
+
+function duration(ms) {
+  const n = Math.max(0, Math.ceil(ms / 1000))
+  return n < 60 ? n + 's' : Math.floor(n / 60) + 'm ' + n % 60 + 's'
 }
 
 function update() {
   const ms = now()
   const view = room.view(ms)
-  const { state, demo, rooms, queue, nextStart, result } = view
+  const { state, demo, rooms, nextStart, result, pending } = view
   const playing = state === 'admitted', away = state === 'disconnected', queued = state === 'queued'
+  const connecting = state === 'connecting'
   if (state !== last) transition(view)
-  const seconds = at => Math.ceil((at - ms) / 1000) + 's'
-  const stamp = [state, view.round, demo, queue.length, seconds(nextStart)].join('-')
+  const seconds = at => duration(at - ms)
+  const total = live ? view.total : view.queue.length
+  const active = live ? view.active : rooms.reduce((n, r) => n + r.roster.length, 0)
+  const stamp = [state, view.round, view.position, view.revision, demo, pending, total, seconds(nextStart)].join('-')
   if (stamp === lastUpdate) return
   lastUpdate = stamp
-  const seats = view.capacity * rooms.length
-  $('inside').textContent = rooms.reduce((n, r) => n + r.roster.length, 0) + '/' + seats + ' inside'
-  $('mode').textContent = demo ? 'Demo priority' : 'Local rehearsal'
+  const seats = live ? 24 : view.capacity * rooms.length
+  $('inside').textContent = active == null ? '…' : active + '/' + seats + ' inside'
+  $('mode').textContent = demo ? 'Demo priority' : !live ? 'Local rehearsal' :
+    connecting ? 'Connecting…' : away ? 'Offline' : view.online + ' online'
   $('curtain').hidden = !(playing || away)
   $('floor').hidden = playing || away
   $('total').textContent = player.bells
   $('total').setAttribute('aria-label', player.bells + ' ' + plural(player.bells) + ' earned')
   const position = 'You’re #' + view.position + ' in line'
-  $('status').textContent = playing ? 'Packing gifts…' : away ? 'Offline' : queued ?
-    position : result ? 'Welcome back!' : queue.length + (queue.length === 1 ? ' elf' : ' elves') + ' in line'
-  $('clock').textContent = playing ? 'Back in ' + seconds(view.endsAt) : queued ?
-    'Your turn in ' + seconds(view.turnAt) + (view.turnAt !== nextStart ? ' · Next in ' + seconds(nextStart) : '') :
-    'Next shift in ' + seconds(nextStart)
+  const line = total + (total === 1 ? ' elf' : ' elves') + ' in line'
+  const when = at => at > ms ? 'in ' + seconds(at) : 'soon'
+  const eta = when(view.turnAt)
+  $('status').textContent = playing ? 'Packing gifts…' : connecting ? 'Finding the warehouse…' :
+    away ? 'Offline' : queued ? position : result ? 'Welcome back!' : line
+  $('clock').textContent = playing ? 'Back in ' + seconds(view.endsAt) : connecting || away ? '' : queued ?
+    'Your turn ' + eta + (view.turnAt !== nextStart ? ' · Next ' + when(nextStart) : '') :
+    (live ? 'Next shift ' : 'Simulated shift ') + when(nextStart)
   for (const button of [$('queue'), $('join')]) {
-    button.disabled = false
+    button.disabled = Boolean(pending)
     button.classList.toggle('leave', queued)
     button.dataset.action = playing ? 'skip' : away ? 'reconnect' : queued ? 'leave' : 'join'
-    button.textContent = playing ? 'Skip to result' : away ? 'Reconnect' : queued ? 'Leave queue' :
-      result ? 'Queue again' : 'Join queue'
+    button.textContent = pending === 'join' ? 'Joining…' : pending === 'leave' ? 'Leaving…' :
+      connecting ? 'Connecting…' : playing ? 'Skip to result' : away ? 'Reconnect' :
+      queued ? 'Leave queue' : result ? 'Queue again' : 'Join queue'
   }
 
   $('place').hidden = !queued
-  $('place').textContent = queued ? position + ' · ' + seconds(view.turnAt) : ''
+  $('place').textContent = queued ? position + ' · ' + (view.turnAt > ms ? seconds(view.turnAt) : 'Starting soon') : ''
+  if (live) {
+    const crowd = (active ?? 0) + ' packing · ' + (total ?? 0) + ' in line'
+    $('population').textContent = crowd
+    $('workers').textContent = crowd
+    $('line-title').textContent = queued ? position : 'Warehouse shifts'
+    $('line').textContent = queued ? 'Your turn ' + eta : 'Join the queue to play. Explore until it’s your turn.'
+    return
+  }
   if (!$('controls').hidden) {
     $('full').disabled = queued || playing || away
     $('full').textContent = view.full ? 'Switch to one room of 2' : 'Try 3 rooms of 8'
@@ -178,12 +214,12 @@ function update() {
       crew.textContent = shift.roster.join(' · ')
       $('workers').append(title, crew)
     }
-    $('line').textContent = queue.join(' · ') || 'Nobody yet'
+    $('line').textContent = view.queue.join(' · ') || 'Nobody yet'
   }
-
 }
 
 function frame(time) {
+  if (paused) return requestAnimationFrame(frame)
   update()
   const busy = $('floor').hidden
   if (time - lastMix > 65) {

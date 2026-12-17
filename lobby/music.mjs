@@ -140,9 +140,9 @@ function orchestra(context) {
 }
 
 export function music(button) {
-  let context, band, enabled = true
+  let context, band, enabled = true, paused = false
   function unlock(event) {
-    if (!enabled || button.contains(event?.target)) return
+    if (!enabled || paused || button.contains(event?.target)) return
     if (!context) {
       try {
         context = new AudioContext()
@@ -167,9 +167,14 @@ export function music(button) {
   document.addEventListener('keydown', unlock)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) context?.suspend()
-    else if (enabled) context?.resume()
+    else if (enabled && !paused) context?.resume()
   })
   return {
+    pause(value) {
+      paused = value
+      if (paused) context?.suspend()
+      else if (enabled && !document.hidden) context?.resume()
+    },
     mix: (x, y, busy) => { if (enabled) band?.mix(x, y, busy) },
     jingle: (...keys) => { if (enabled) band?.jingle(keys) },
     mouth: () => enabled && band ? band.mouth() : 0,
