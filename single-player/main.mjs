@@ -1,8 +1,10 @@
 import { createRhythm } from './rhythm/index.mjs'
 import { soloTiming } from './rhythm/timeline.mjs'
 import { createBoard } from './board.mjs'
-import { createRound } from './round.mjs'
+import { createRound, createExample } from './round.mjs'
+import { createPractice } from './practice.mjs'
 import { controls, describe, mission, paperName } from './guidance.mjs'
+
 import * as full from '../shared/full.mjs'
 
 const $ = id => document.getElementById(id)
@@ -15,6 +17,7 @@ const params = new URLSearchParams(location.search)
 const best = { short:0, full:0 }
 let round, draw, animation, lastView, muted = false, run = 0, level = 'short'
 let until = 0, flashUntil = 0
+let watching = false, litButton, practice, ticket
 try {
   for (const key of Object.keys(best)) best[key] = Number(sessionStorage.getItem('shipmas-best-' + key)) || 0
   $('resume').hidden = !sessionStorage.getItem('shipmas-tutorial-complete')
@@ -34,7 +37,14 @@ function screen(id) {
 }
 
 function tap(action, stamp) {
-  if ($('game').hidden || !round) return
+  if (practice) {
+    if (!practice.act(action)) {
+      setText('feedback', 'Try the highlighted button')
+      until = performance.now() + 720
+    }
+    return
+  }
+  if ($('game').hidden || !round || watching) return
   const hit = rhythm.judge(stamp)
   if (hit.reason === 'frozen') return
   const reply = hit.accepted ? round.act(hit.beat, action) : { type: hit.reason, text: misses[hit.reason] }
@@ -51,12 +61,14 @@ function tap(action, stamp) {
 
 function update(view) {
   const { elf, sleigh, score } = view
-  const order = sleigh?.order
+  // Pin a ticket only after the elf has actually seen it. Clear on departure.
+  if (!sleigh || sleigh.order) ticket = sleigh?.order
+  const order = ticket
   const layout = level === 'full' ? full : undefined
   const hint = controls(view, layout)
   setText('score', score)
   $('score').setAttribute('aria-label', score === 1 ? '1 bell' : score + ' bells')
-  setText('hint', order ? '' : mission(view, layout))
+  setText('hint', order || practice ? '' : mission(view, layout))
   $('ticket').hidden = !order
   setText('city', order?.destination || '')
   setText('quantity', order ? order.quantity + ' ' + order.toy : '')
@@ -75,6 +87,19 @@ function update(view) {
 }
 
 function finish(score) {
+  if (watching) {
+    $('next').hidden = true
+    $('again').className = 'primary'
+    setText('completed', 'Example')
+    round = null
+    setText('result', 'Your turn!')
+    setText('tally', 'London and Oslo · 2 bells')
+    setText('tip', 'Try the same run. Take the bear, go up twice, turn left and wrap.')
+    setText('again', 'Try this run')
+    screen('finish')
+    $('again').focus({ preventScroll:true })
+    return
+  }
   const tutorial = level === 'short'
   best[level] = Math.max(best[level], score)
   try {
@@ -98,26 +123,36 @@ function finish(score) {
 
 function tick() {
   const frame = rhythm.frame()
-  const { view, events } = round.frame(frame)
+  const { view, events, gesture } = round.frame(frame)
   if (frame.phase === 'finish') return finish(view.score)
+  if (gesture) {
+    if (events.some(e => e.type === 'deliver')) rhythm.bell()
+    litButton?.classList.remove('showTap')
+    litButton = document.querySelector('[data-action="' + gesture.action + '"]')
+    litButton.classList.add('showTap')
+    setText('feedback', gesture.text)
+    until = performance.now() + 560
+  }
 
   const { remaining } = frame
-  setText('phase', phases[frame.phase])
+  setText('phase', watching ? 'Demo' : phases[frame.phase])
   setText('remaining', remaining ? remaining + (remaining === 1 ? ' beat' : ' beats') : '')
   const cue = frame.phase === 'warning' ? 'THE SLEIGHS ARE COMING' : frame.count
   $('count').hidden = !cue
   setText('count', cue || '')
   $('lights').style.setProperty('--pulse', Math.max(frame.lead, frame.pulse))
   $('lights').style.setProperty('--travel', frame.travel)
-  $('game').classList.toggle('open', frame.open)
+  $('game').classList.toggle('open', frame.open && !watching)
   const now = performance.now()
   if ((frame.open || now >= flashUntil) && $('lights').dataset.flash) {
     delete $('lights').dataset.flash
     $('lights').querySelector('b').textContent = '✦'
   }
   if (!remaining || now >= until) {
+    litButton?.classList.remove('showTap')
+    litButton = null
     $('feedback').classList.remove('miss')
-    setText('feedback', !remaining ? 'Wait for the downbeat' :
+    setText('feedback', watching ? 'Watch the highlighted buttons' : !remaining ? 'Wait for the downbeat' :
       view.score && !view.sleigh && !view.incomingSleigh ? 'Enjoy the finale!' : 'Tap when the ring turns gold')
   }
   if (lastView !== view) update(view)
@@ -126,16 +161,22 @@ function tick() {
   animation = requestAnimationFrame(tick)
 }
 
-async function start(length) {
-  const current = ++run
+function setup(demo, learning, length = 'short') {
   level = length
-  const fixed = params.get('seed')
-  const seed = /^\d{1,10}$/.test(fixed) && Number(fixed) <= 0xffffffff
-    ? Number(fixed) : level === 'short' ? 1 : crypto.getRandomValues(new Uint32Array(1))[0]
-  const game = createRound(seed, level === 'full' ? full : undefined)
   $('game').dataset.level = level
-  screen('game')
+  cancelAnimationFrame(animation)
   rhythm.stop()
+  round = null
+  ticket = null
+  practice = learning ? createPractice() : null
+  watching = demo
+  litButton?.classList.remove('showTap')
+  litButton = null
+  for (const button of document.querySelectorAll('[data-action]')) button.disabled = demo
+  screen('game')
+  $('game').classList.toggle('learning', learning)
+  $('live').hidden = !learning
+  $('live').classList.remove('ready')
   lastView = null
   until = flashUntil = 0
   delete $('lights').dataset.flash
@@ -148,6 +189,33 @@ async function start(length) {
   $('count').hidden = true
   draw = createBoard($('floor'), $('sprites'), $('stations'), $('poses'),
     level === 'full' ? { board:full.BOARD, extras:$('extras') } : undefined)
+}
+
+function teach() {
+  const { view, events, action, hint, feedback, step, total } = practice.frame()
+  if (lastView !== view) {
+    update(view)
+    lastView = view
+    litButton?.classList.remove('showTap')
+    litButton = action ? document.querySelector('[data-action="' + action + '"]') : null
+    litButton?.classList.add('showTap')
+    $('live').classList.toggle('ready', !action)
+    setText('remaining', action ? step + ' / ' + total : '✓')
+    setText('hint', view.sleigh?.order ? '' : hint)
+    until = 0
+  }
+  if (performance.now() >= until) setText('feedback', feedback)
+  draw(view, { ms: performance.now(), phase: 'practice', period: 500, pulse: 0, progress: 0, lead: 0 }, events)
+  animation = requestAnimationFrame(teach)
+}
+
+async function start(length = 'short', demo = false, repeatExample = false) {
+  const current = ++run
+  setup(demo, false, length)
+  const fixed = repeatExample ? '1' : params.get('seed')
+  const seed = /^\d{1,10}$/.test(fixed) && Number(fixed) <= 0xffffffff
+    ? Number(fixed) : level === 'short' ? 1 : crypto.getRandomValues(new Uint32Array(1))[0]
+  const game = demo ? createExample() : createRound(seed, level === 'full' ? full : undefined)
   const frame = rhythm.frame()
   const { view } = game.frame(frame)
   update(view)
@@ -158,11 +226,20 @@ async function start(length) {
   tick()
 }
 
-$('start').onclick = () => start('short')
-$('again').onclick = () => start(level)
+$('start').onclick = () => start()
+$('practice').onclick = () => {
+  run++
+  setup(false, true)
+  setText('phase', 'Practice')
+  teach()
+}
+$('live').onclick = () => start('short', false, true)
+$('watch').onclick = () => start('short', true)
+$('again').onclick = () => start(level, false, watching)
 $('next').onclick = $('resume').onclick = () => start('full')
 $('quit').onclick = $('back').onclick = () => {
   run++
+  practice = null
   round = null
   cancelAnimationFrame(animation)
   rhythm.stop()
@@ -198,4 +275,6 @@ document.addEventListener('keydown', event => {
 Promise.all([$('sprites').decode(), $('stations').decode(), $('poses').decode(), $('extras').decode()]).then(() => {
   setText('start', '▶  Play tutorial')
   $('start').disabled = false
+  $('practice').disabled = false
+  $('watch').disabled = false
 }).catch(() => { setText('start', 'Reload to try again') })

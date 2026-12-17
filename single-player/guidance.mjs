@@ -59,7 +59,7 @@ export function mission(view, layout = warehouse) {
   const { held } = view.elf
   if (at(view.target)(BOARD.factory)) return 'New toys come off the belt'
   if ((BOARD.bays ?? [BOARD.bay]).some(at(view.target))) return 'Wait here or stock another toy'
-  if (held?.paper) return BOARD.bays ? 'Stock gifts near the two arches' : 'Sleighs land at the top arch'
+  if (held?.paper) return BOARD.bays ? 'Stock gifts near the two arches' : 'Carry the gift to the top arch'
   if (held) return BOARD.stations.some(at(view.target)) ? 'Wrap now or wait for the order' : 'Face a paper roll to wrap'
-  return controls(view, layout).available ? 'Take a toy on the beat' : 'Turn toward a toy to take it'
+  return controls(view, layout).available ? 'Tap Take on a gold pulse' : 'Face a toy with the arrows'
 }

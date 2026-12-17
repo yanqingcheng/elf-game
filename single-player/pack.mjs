@@ -9,7 +9,7 @@ const files = [
   'assets/fonts/nunito.woff2', 'assets/fonts/OFL.txt',
   ...['village', 'title', 'elf', 'poses', 'stations', 'sprites', 'workshop'].map(name => 'assets/' + name + '.webp'),
   'single-player/style.css',
-  ...['main', 'guidance', 'round', 'board', 'rhythm/index', 'rhythm/timeline'].map(name => 'single-player/' + name + '.mjs'),
+  ...['main', 'guidance', 'round', 'practice', 'board', 'rhythm/index', 'rhythm/timeline'].map(name => 'single-player/' + name + '.mjs'),
   ...['rules', 'warehouse', 'dispatch', 'full'].map(name => 'shared/' + name + '.mjs'),
   ...['ensemble', 'full', 'kit', 'orchestra', 'phrases', 'player', 'render', 'score', 'timing', 'variations', 'wave']
     .map(name => 'music/' + name + '.mjs'),

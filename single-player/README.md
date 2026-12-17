@@ -1,5 +1,10 @@
 # Play solo
 
+Choose **Practice · no timer** to learn one shipment at your own pace. Follow the highlighted buttons, then choose **Play timed**. **Watch a run** shows two deliveries. Practice and examples leave your best score untouched.
+
+Solo accepts one action from 130 ms early through 165 ms late. The ring turns gold while a tap can register. Steps and pickups animate over 112 ms. WASD also moves the elf. After you see a ticket it stays visible until the sleigh leaves.
+
+
 Wrap a toy before the sleigh tells you what it wants. A fast delivery earns
 another order if there's time to fill it. Both levels work offline after loading.
 
@@ -27,7 +32,7 @@ object. The gold square shows where your next action will land.
 1. Take the bear, go up twice, turn left at the red roll, wrap, then go up.
 2. Wait at the arch. Three faster knocks follow the warning. Read the
    picture ticket when the sleigh lands, then load the bear.
-3. Stay nearby for the next order. The ticket disappears when you walk away.
+3. Stay nearby for the next order. The ticket stays visible when you walk away.
    For a short recording, stop at the tutorial result. The full shift
    starts only when you press **Level 2**.
 
@@ -62,8 +67,8 @@ your session best stays and the count restarts. See the
 
 ## Short-round trials
 
-- The clock uses 120 then 150 bpm. The approach brightens 125 ms before
-  contact. Taps within 90 ms either side count. The lights now stay together
+- The clock uses 120 then 150 bpm. The approach brightens 150 ms before
+  contact. Taps from 130 ms early through 165 ms late count. The lights now stay together
   through the late edge. Neither countdown accepts input.
 - The next sleigh takes two beats to arrive. Its route must allow two spare
   beats after walking, turning, picking up, changing paper and loading.
@@ -71,7 +76,7 @@ your session best stays and the count restarts. See the
   It can skip a trip for which a shorter route exists.
 - The order appears only one orthogonal square from the bay. The next ticket
   uses different paper. Wrapped toys share one silhouette and sound by paper.
-- Timing and blocked-action feedback now stays up for 1.35 seconds or until
+- Timing misses clear after 325 ms, blocked actions after 900 ms or until
   the next action. Turning toward a gift, bench or arch confirms what you face.
 
 **Checked in Chromium** with touch emulation and keyboard, including an offline

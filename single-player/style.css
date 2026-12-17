@@ -18,7 +18,14 @@ h1 img{width:100%}
 .choices{display:flex;gap:9px}
 .choices button{padding:8px clamp(9px,3vw,17px);font-size:15px}
 .controls button.showTap{outline:3px solid #fff5ad;box-shadow:0 0 16px #ffbb29;filter:brightness(1.4)}
-#pitch{margin:0;color:white;text-shadow:0 2px 4px #01234a,0 0 7px #01234a;font-size:clamp(14px,3.8vw,18px)}
+#help{background:#062144aa;box-shadow:none;border:0;border-radius:20px;padding:5px 16px;text-decoration:underline;text-underline-offset:3px}
+#live{font-size:14px;padding:8px 12px;background:#076948;border-color:#ffe07e}
+#game.learning .score,#game.learning #soundSlot{display:none}
+.learning #lights{visibility:hidden}
+.learning #feedback{color:#ffe08a;font-size:clamp(13px,3.8vw,16px)}
+.learning .controls button:not(.showTap){opacity:.56}
+.learning .showTap{border-color:#ffe464;background:linear-gradient(#34ae83,#096148)}
+.learning #live.ready{outline:3px solid #ffe464}
 dialog,.card{max-width:min(92vw,420px);background:linear-gradient(#154977,#081d43);color:white;border:3px solid #ffd77a;box-shadow:0 10px 35px #01132d88;border-radius:25px;padding:24px}
 dialog::backdrop,.playing{background-color:#0b2145a6;background-blend-mode:multiply}
 dialog p{display:flex;align-items:center;gap:10px;text-align:left;margin:.8em 0}
@@ -124,7 +131,8 @@ kbd{margin-left:5px;font:inherit;font-size:12px;opacity:.8}
   .credit,h1,.hero{grid-column:1}
   h1,.hero{width:min(38vw,59dvh)}
   .menu{grid-column:2;grid-row:1/4}
-  #pitch{font-size:14px;max-width:235px}
+  .choices{gap:5px}
+  .choices button{font-size:13px;padding:7px 9px}
   #game{
     --w:min(52vw,380px);
     --btn:clamp(44px,13dvh,58px);

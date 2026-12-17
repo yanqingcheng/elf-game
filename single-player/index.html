@@ -24,11 +24,14 @@
     <div class="menu">
       <div class="level-label" id="intro">Level 1 · Tutorial · 24s</div>
       <button id="start" class="primary" disabled>Loading…</button>
+      <div class="choices">
+        <button id="practice" class="secondary" disabled>Practice · no timer</button>
+        <button id="watch" class="secondary" disabled>Watch a run</button>
+      </div>
       <div class="menu-links">
         <button id="help" class="secondary">How to play</button>
         <button id="resume" class="secondary" hidden>Level 2</button>
       </div>
-      <p id="pitch">Wrap a toy. Catch the beat. Load the sleigh!</p>
     </div>
   </main>
   <main id="game" class="screen" hidden>
@@ -37,6 +40,7 @@
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 11 12 2l10 9-2 2-1-1v9h-5v-6h-4v6H5v-9l-1 1z"/></svg>
       </button>
       <div class="clock"><strong id="phase"></strong> <span id="remaining"></span></div>
+      <button id="live" class="secondary" hidden>Play timed</button>
       <div class="score"><i class="sprite bell" aria-hidden="true"></i><b id="score">0</b></div>
       <div id="soundSlot"></div>
     </header>
@@ -70,12 +74,12 @@
   </main>
   <dialog id="guide" aria-labelledby="instructions">
     <h2 id="instructions" tabindex="-1" autofocus>How to play</h2>
-    <p>Tap when the ring at your boots turns gold. One action per beat. You can skip beats.</p>
+    <p>Match the toy and paper. Tap once when the ring at your boots turns gold. You can skip beats.</p>
     <p><i class="sprite bear"></i><span>Arrows move or turn. When a toy is in the gold square, press <b>Take</b>.</span></p>
     <p><i class="station"></i><span>Face a roll and <b>Wrap</b>. Guess the paper or wait for the order.</span></p>
     <p><i class="sprite sleigh"></i><span>Stand beside the sleigh to see its order. Face it and <b>Load</b> the matching gift for a bell.</span></p>
     <p><i class="sprite blue"></i><span>Wrong guess? <b>Unwrap</b> in hand. <b>Throw</b> lands on a dotted circle.</span></p>
-    <small>Arrows move · Space handles gifts · F throws · U unwraps</small>
+    <small>Arrows or WASD move · Space handles gifts · F throws · U unwraps</small>
     <form method="dialog"><button class="primary">Got it</button></form>
   </dialog>
   <main id="finish" class="screen" hidden>
