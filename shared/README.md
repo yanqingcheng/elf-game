@@ -46,10 +46,17 @@ a larger board. The view gives candidate squares in `throwZone`. A throw
 chooses one by seed and lands in one beat. With no safe landing the elf
 keeps the gift.
 
-## Next
+## Choose the replay for the caller
 
-This fixture covers one elf and one single-gift order. Larger layouts, more
-orders and partial loads are still open.
-The [room strand](../multiplayer/) owns multiple actors, disputed actions and
-reconnection. Compare the state and events from this replay after every beat
-before adding those rules.
+- [rules.mjs](rules.mjs) keeps the original [one-bell fixture](win.json)
+  for comparing each beat with a single-seat room.
+- [dispatch.mjs](dispatch.mjs) is the live solo variant. Its
+  [three-bell fixture](dispatch.json) uses the same controls and clock.
+  The public `incomingSleigh` flag signals a two-beat gap after a delivery.
+  The next order stays private until the new sleigh arrives and the elf is
+  beside the bay. See [solo trials](../single-player/README.md#short-round-trials).
+- [coop.mjs](coop.mjs) adds seats, handoffs and collision rules for the
+  [room strand](../multiplayer/). Its single-seat path uses the base fixture.
+
+Match the replay version to its module. Run `node --test shared/*.test.mjs`
+to exercise all three.

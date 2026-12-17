@@ -1,24 +1,27 @@
 # The Night Before Shipmas
 
 A Codex Shipmas rhythm game about wrapping presents before the sleighs tell you what they want.
-The first playable target is [one delivery in 24 seconds](SPEC.md#build-order).
+Play a [24-second solo round](single-player/README.md) and race to load up to three sleighs.
+
+Run `python3 -m http.server 8000 --bind 127.0.0.1` from this directory and open
+[Play solo](http://127.0.0.1:8000/single-player/). There is no install step for solo.
 
 ## Pick up a strand
 
 | Where | Current state | Next |
 | --- | --- | --- |
-| [Single player](single-player/) | Playable short round | Check timing and controls on a phone |
-| [Shared rules](shared/) | [Winning run](shared/win.json), supply, throws and recovery in Node | Compare each beat on a room server |
-| [Multiplayer](multiplayer/) | Separate strand | Two elves on the same fixture, then compare the replay on the room server |
-| [Music](music/) | Short score and [beat offsets](music/timing.mjs) available | Audio clock and mix in `single-player/rhythm/` |
+| [Single player](single-player/) | Playable offline after loading, including [three deliveries](shared/dispatch.json) | Check speaker sync and controls on a physical phone |
+| [Shared rules](shared/) | Base replay, extra solo orders and co-op movement | Compare the [one-bell replay](shared/win.json) on the room server |
+| [Multiplayer](multiplayer/) | [Co-op simulation](shared/coop.mjs) and [room plan](MULTIPLAYER.md) | Verify live handoffs, spills and reconnects on two devices |
+| [Music](music/) | Short and full scores available | Playtest the short mix and [audio clock](single-player/rhythm/) |
+| [Lodge](lobby/) | Separate [walkable rehearsal](http://127.0.0.1:8000/lobby/) | Connect to live rooms |
 
-Run `node --test shared/rules.test.mjs single-player/rhythm/rhythm.test.mjs` with Node 22 from the repository root.
-There is no install step. The test takes a bear, wraps it, waits for the
-order and earns exactly one bell. Try the same run in the [browser](single-player/README.md).
+Run `node --test shared/*.test.mjs music/*.test.mjs single-player/*.test.mjs single-player/rhythm/*.test.mjs`
+with Node 22 to check both solo replays, the shared simulation, music and timing.
 
 ## How the pieces meet
 
-The browser and a future room call the same pure `step(state, beatIndex, intents)`
+The browser and room simulation use the same pure `step(state, beatIndex, intents)` contract
 and get `{ state, events }` back. Call it for empty beats too. Use the seed, rules
 version and accepted inputs to reproduce a run. Only a player view may reach
 graphics and sound. It hides wrapped toys and distant requests.
@@ -28,5 +31,4 @@ in `assets/`. The browser synthesises the score from source without the
 ignored `music/out/` files. Start with a three-beat count. Warning and
 count-in freeze play between beats 15 and 16. Room clocks, invitations, contested
 actions and reconnection belong to the multiplayer strand. Keep solo independent
-of that work. [The spec](SPEC.md) covers later work on the large warehouse,
-full-length round, lobby and launch.
+of that work. [The spec](SPEC.md) covers the large warehouse, full-length round and launch.
