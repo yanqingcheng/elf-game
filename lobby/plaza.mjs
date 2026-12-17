@@ -1,6 +1,6 @@
 export const side = 3000
 export const landmarks = {
-  tree: [586, 820], presents: [365, 965], door: [1500, 590], shop: [2430, 940],
+  tree: [586, 820], presents: [365, 965], door: [1500, 590], shop: [2430, 940], sign: [1830, 1425],
 }
 export const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 

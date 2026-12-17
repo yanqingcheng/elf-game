@@ -1,23 +1,13 @@
-a{color:#fff8c7;text-shadow:0 2px 5px #00102c;text-underline-offset:4px}
-#home .hero{max-width:min(85vw,41dvh)}
-#home .menu{gap:11px}
-#waiting{gap:10px;height:auto;min-height:100dvh}
-#waiting h1{width:min(80vw,32dvh)}
-#waiting .card{width:min(94vw,405px);padding:20px 12px;gap:13px}
-#waiting p{max-width:31ch;line-height:1.2}
-#note{color:#fff1ad}
-#stats{display:block;max-width:320px;color:#bceaff;line-height:1.3}
-#link{font:inherit;user-select:text;-webkit-user-select:text;font-size:14px;max-width:80vw;border-radius:6px;padding:5px;width:300px}
-#roster,.row{display:flex;gap:6px;justify-content:center;align-items:center}
-#roster span{display:grid;place-items:center;background:#214a6d;border:2px solid #99bfdc;border-radius:50%;width:clamp(28px,8vw,38px);aspect-ratio:1;font-weight:1000}
-#roster .me{box-shadow:0 0 0 3px #ffdb4a}
-#roster .ready{background:#0c794d;border-color:#adffd6}
-#roster:empty,#stats:empty,#people:empty{display:none}
-button:disabled{opacity:.65;cursor:default}
-#game .clock{font-variant-numeric:tabular-nums}
-#waiting .row button{padding:8px 16px}
-@media(max-height:630px){#waiting .card{gap:8px;padding:10px}#waiting h1{width:170px}#home .hero{width:32dvh}#waiting h2{font-size:23px}}
-#plaza{width:100%;height:100dvh;display:block;border:0}
-#exitLodge{position:fixed;bottom:4px;right:4px;font-size:13px;padding:4px 10px}
 #home .hero{max-width:min(82vw,36dvh)}
-#game .controls button[data-buffered]{outline:3px solid #ffdf75;outline-offset:1px;box-shadow:inset 0 0 0 3px #ffcf56,0 0 14px #ffbe3faa;filter:brightness(1.22)}
+#home .menu{gap:10px}
+#home .choices{flex-wrap:wrap;justify-content:center}
+#pitch{margin:2px 0 0;font-size:14px;color:#fff2bb;text-shadow:0 2px 5px #00102c;background:#06214499;padding:3px 12px;border-radius:16px}
+button:disabled{opacity:.65;cursor:default}
+#plaza{width:100%;height:100dvh;display:block;border:0}
+#exitLodge{position:fixed;bottom:max(6px,env(safe-area-inset-bottom));right:8px;font-size:13px;padding:5px 12px;border-radius:18px;z-index:5}
+#finish .card{gap:9px}
+@media(max-height:630px){
+  #home .hero{width:30dvh}
+  #home .menu{gap:7px}
+  #pitch{font-size:12px}
+}

@@ -1,8 +1,7 @@
-import { createService } from '../multiplayer/server/socket.mjs'
-import { redisStore } from '../multiplayer/server/redis.mjs'
+import { createServer } from 'node:http'
 
-export default createService({
-  origins: ['https://shipmas-coop.yanqingcheng.chatgpt.site'],
-  capacity: Number(process.env.SEATS || 8),
-  store: redisStore(process.env.REDIS_URL, Number(process.env.ROOMS || 3)),
+const body = 'Thank you for Codex Shipmas! The multiplayer backend has retired — please enjoy the single-player game.'
+
+export default createServer((_, res) => {
+  res.writeHead(410, { 'Content-Type': 'text/plain; charset=utf-8' }).end(body)
 })

@@ -1,7 +1,15 @@
 // Give each tip a single turn. Interaction feedback (bells, wardrobe, queue)
 // owns the toast until it expires and never gets cut off by the next tip.
-export function tips({ state, live }, touch) {
+export function tips({ state, live, solo }, touch) {
   const walk = touch ? 'Tap to walk · Map to explore' : 'Click to walk · WASD or arrows'
+  if (solo) return [
+    walk,
+    'Tap the big door to start a solo shift.',
+    'Tap the wooden sign for a Shipmas note.',
+    'Walk over all five musical tiles.',
+    'Ring the tree bell for an outfit.',
+    walk,
+  ]
   if (state === 'queued' && live) return [
     'Face a toy and tap Take.',
     'Face a paper roll to Wrap.',

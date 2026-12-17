@@ -11,6 +11,12 @@
   <script type="module" src="./client/main.mjs"></script>
 </head>
 <body>
+  <button id="settingsBtn" class="round" aria-label="Settings" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="3.2"/>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+    </svg>
+  </button>
   <button id="sound" class="round" aria-label="Sound" aria-pressed="true">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor"/>
@@ -19,43 +25,34 @@
     </svg>
   </button>
   <main id="home" class="screen">
-    <div class="credit">✦ &nbsp; Co-op • Codex Shipmas &nbsp; ✦</div>
+    <div class="credit">✦ &nbsp; Codex Shipmas &nbsp; ✦</div>
     <h1><img src="../assets/title.webp" alt="The Night Before Shipmas"></h1>
     <img class="hero" src="../assets/elf.webp" alt="">
     <div class="menu">
-      <button id="lodge" class="primary" disabled>Enter Elf Lodge</button>
-      <button id="start" class="secondary" disabled>Loading…</button>
-      <button id="help" class="secondary">How to play</button>
-      <p id="pitch">Wrap to the beat. Ship together!</p>
-      <a href="../single-player/index.html">Play solo</a>
+      <button id="lodge" class="primary" disabled>Loading…</button>
+      <div class="choices">
+        <button id="start" class="secondary" disabled>Play tutorial</button>
+        <button id="practice" class="secondary" disabled>Practice</button>
+        <button id="resume" class="secondary" hidden disabled>Level 2</button>
+      </div>
+      <div class="menu-links">
+        <button id="watch" class="secondary" disabled>Watch a run</button>
+        <button id="help" class="secondary">How to play</button>
+      </div>
+      <p id="pitch">Wrap to the beat · Solo edition</p>
     </div>
   </main>
   <main id="lounge" hidden>
     <iframe id="plaza" title="Elf Lodge" allow="autoplay"></iframe>
-    <button id="exitLodge" aria-label="Leave the lodge">Exit</button>
-  </main>
-  <main id="waiting" class="screen" hidden>
-    <h1><img src="../assets/title.webp" alt="The Night Before Shipmas"></h1>
-    <div class="card">
-      <h2 id="heading">Gather your elves</h2>
-      <p id="people" role="status"></p>
-      <div id="roster"></div>
-      <button id="invite" class="secondary">Copy invite link</button>
-      <input id="link" aria-label="Invite link" readonly hidden>
-      <p id="note" role="status">Connecting…</p>
-      <button id="begin" class="primary" disabled>Start round</button>
-      <button id="retry" class="primary" hidden>Retry</button>
-      <small id="stats"></small>
-      <div class="row"><button id="test" class="secondary">Test sound</button><button id="leave" class="secondary">Leave</button></div>
-      <a href="../single-player/index.html">Play solo</a>
-    </div>
+    <button id="exitLodge" aria-label="Return to title screen">Title</button>
   </main>
   <main id="game" class="screen" hidden>
     <header>
-      <button id="quit" class="round" aria-label="End round and return to title">
+      <button id="quit" class="round" aria-label="End round and return">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 11 12 2l10 9-2 2-1-1v9h-5v-6h-4v6H5v-9l-1 1z"/></svg>
       </button>
       <div class="clock"><strong id="phase"></strong> <span id="remaining"></span></div>
+      <button id="live" class="secondary" hidden>Play timed</button>
       <div class="score"><i class="sprite bell" aria-hidden="true"></i><b id="score">0</b></div>
       <div id="soundSlot"></div>
     </header>
@@ -89,21 +86,41 @@
   </main>
   <dialog id="guide" aria-labelledby="instructions">
     <h2 id="instructions" tabindex="-1" autofocus>How to play</h2>
-    <p>Find the elf marked YOU. Tap anytime during play. Your elf acts once per beat. Tap a different button to change the queued action.</p>
+    <p>Match the toy and paper. Tap once when the ring at your boots turns gold. You can skip beats.</p>
     <p><i class="sprite bear"></i><span>Arrows move or turn. When a toy is in the gold square, press <b>Take</b>.</span></p>
     <p><i class="station"></i><span>Face a roll and <b>Wrap</b>. Guess the paper or wait for the order.</span></p>
     <p><i class="sprite sleigh"></i><span>Stand beside the sleigh to see its order. Face it and <b>Load</b> the matching gift for a bell.</span></p>
     <p><i class="sprite blue"></i><span>Wrong guess? <b>Unwrap</b> in hand. <b>Throw</b> lands on a dotted circle.</span></p>
-    <small>Arrows move · Space handles gifts · F throws · U unwraps</small>
+    <small>Arrows or WASD move · Space handles gifts · F throws · U unwraps</small>
     <form method="dialog"><button class="primary">Got it</button></form>
+  </dialog>
+  <dialog id="prefs" aria-labelledby="prefsTitle">
+    <h2 id="prefsTitle" tabindex="-1">Settings</h2>
+    <label class="pref-row pref-range">
+      <span><b>Audio sync</b><small>Shift if Bluetooth feels early or late</small></span>
+      <output id="prefDelayValue">0 ms</output>
+      <input id="prefDelay" type="range" min="-150" max="150" step="10" value="0">
+    </label>
+    <label class="pref-row">
+      <span><b>Beat click</b><small>Soft woodblock pulse on each beat</small></span>
+      <input id="prefClick" type="checkbox">
+    </label>
+    <label class="pref-row">
+      <span><b>Queue early taps</b><small>Hold one tap for the next beat</small></span>
+      <input id="prefAssist" type="checkbox">
+    </label>
+    <form method="dialog"><button class="primary">Done</button></form>
   </dialog>
   <main id="finish" class="screen" hidden>
     <div class="card">
+      <div class="level-label" id="completed"></div>
       <i class="sprite bell"></i>
       <h2 id="result"></h2>
       <p id="tally"></p>
       <p id="tip"></p>
+      <button id="next" class="primary" hidden>Level 2 · Full shift</button>
       <button id="again" class="primary">Play again</button>
+      <button id="toLodge" class="secondary">Elf Lodge</button>
       <button class="secondary" id="back">Title screen</button>
     </div>
   </main>
@@ -111,5 +128,8 @@
   <img id="poses" src="../assets/poses.webp" hidden alt="">
   <img id="stations" src="../assets/stations.webp" hidden alt="">
   <img id="extras" src="../assets/workshop.webp" hidden alt="">
+  <img id="tailor" src="../lobby/art/tailor.webp" hidden alt="">
+  <img id="plum" src="../lobby/art/plum.webp" hidden alt="">
+  <img id="snow" src="../lobby/art/snow.webp" hidden alt="">
 </body>
 </html>

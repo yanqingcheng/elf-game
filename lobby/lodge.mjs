@@ -1,6 +1,7 @@
 import { snowPiano } from './snow-piano.mjs'
 import { onRug, entersDoor, drawRug } from './entrance.mjs'
 import { arrivals, clamp, floorPoint, landmarks, moveOnFloor, normalise, position, side, spawn } from './plaza.mjs'
+import { drawSign, drawSignOnMap, drawSnow, hitSign, signPost } from './sign.mjs'
 
 // Each row has a different baseline. Anchor the feet and the centre of the
 // face, leaving room behind a walking sprite for the flying scarf.
@@ -42,7 +43,7 @@ function walk(actor, dt, speed) {
   }
 }
 
-export async function lodge(floor, interact, jingle) {
+export async function lodge(floor, interact, jingle, { solo = false } = {}) {
   const piano = snowPiano(jingle)
   const ctx = floor.querySelector('canvas').getContext('2d')
   const tag = floor.querySelector('#you')
@@ -85,6 +86,7 @@ export async function lodge(floor, interact, jingle) {
   }
 
   floor.onclick = event => {
+    if (event.target.closest('#noticeBanner')) return
     const id = event.target.closest('button')?.id
     if (id === 'closeMap') return closeMap()
     if (id === 'map') {
@@ -117,6 +119,7 @@ export async function lodge(floor, interact, jingle) {
       return go(...landmarks[spot], spot)
     }
     if (x > 2350 && y < 935) return go(...landmarks.shop, 'shop')
+    if (solo && hitSign(x, y)) return go(...landmarks.sign, 'sign')
     go(x, y)
   }
 
@@ -266,6 +269,7 @@ export async function lodge(floor, interact, jingle) {
     mini.setTransform(size / side, 0, 0, size / side, 0, 0)
     mini.drawImage(art, 0, 0, side, side)
     piano.map(mini)
+    if (solo) drawSignOnMap(mini)
     for (const actor of [...guests.values(), me]) {
       const mine = actor === me
       mini.beginPath()
@@ -323,7 +327,7 @@ export async function lodge(floor, interact, jingle) {
     cameraY = Math.round(clamp(me.y - 695, 0, side - 1250))
     ctx.setTransform(1, 0, 0, 1, -cameraX, -cameraY)
     ctx.drawImage(art, 0, 0, side, side)
-    drawRug(ctx, view.state === 'queued', me)
+    drawRug(ctx, view.state === 'queued', me, view.solo ? '↑  PLAY  ↑' : '↑  JOIN  ↑')
     piano.draw(ctx, ms, me, reduced, guests)
     shadow(2580, 915, 205)
     icon(1, mouth, 2580, 915, 205)
@@ -359,9 +363,15 @@ export async function lodge(floor, interact, jingle) {
     const elapsed = ms - train
     const passing = elapsed >= 0 && elapsed < 6100 ? { y: 1150 } : null
     if (passing) visible.push(passing)
+    const signProp = view.solo ? { y: signPost.y } : null
+    if (signProp) visible.push(signProp)
     for (const actor of visible.sort((a, b) => a.y - b.y)) {
       if (actor === passing) {
         express(elapsed, reduced)
+        continue
+      }
+      if (actor === signProp) {
+        drawSign(ctx, ms, reduced)
         continue
       }
       drawElf(actor, actor === me ? outfit : actor.look, (ms + ((actor.seed ?? 0) + 2) * 1466) % 4950 < 145, reduced)
@@ -370,6 +380,7 @@ export async function lodge(floor, interact, jingle) {
     tag.style.top = (me.y - cameraY - 185) / 12.5 + '%'
     sparks(270, 520, ms - jingled, reduced)
     sparks(me.x, me.y - 115, ms - reward, reduced)
+    if (view.solo) drawSnow(ctx, ms, canvas.width, 1250, reduced)
     drawMap(ms)
   }
 

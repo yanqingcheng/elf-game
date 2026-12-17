@@ -60,7 +60,25 @@ function floor(canvas, BOARD) {
   return ice
 }
 
-export function createBoardArt(ctx, { sprites, stations, poses, extras, reduced }) {
+export function createBoardArt(ctx, { sprites, stations, poses, extras, reduced, costumes }) {
+  // Baseline-anchored crop rows matching lobby/lodge.mjs for Sugar Plum & Snow Queen.
+  const costumeRows = {
+    tailor: [
+      [9, 407, 220, 624, 1023],
+      [422, 800, 210, 623, 1017],
+      [816, 1233, 214, 617, 1018],
+    ],
+    plum: [
+      [7, 386, 225, 618, 1010],
+      [427, 796, 239, 634, 1031],
+      [836, 1225, 231, 621, 1016],
+    ],
+    snow: [
+      [9, 394, 220, 615, 1012],
+      [418, 790, 238, 625, 1027],
+      [814, 1218, 224, 622, 1022],
+    ],
+  }
   function icon(sheet, index, x, y, size, flip = false, rotation = 0) {
     const columns = sheet === stations ? 2 : 3
     const cell = sheet.naturalWidth / columns
@@ -79,7 +97,30 @@ export function createBoardArt(ctx, { sprites, stations, poses, extras, reduced 
     if (Object.hasOwn(extra, art)) icon(extras, extra[art], ...args)
     else icon(sprites, sprite[art], ...args)
   }
-  function elfIcon(elf, running, x, y, size) {
+  function costumeIcon(kind, sheet, row, col, x, feet, size, flip) {
+    const [top, bottom, ...centres] = costumeRows[kind][row]
+    const cw = sheet.naturalWidth / 3
+    const scale = size / (bottom - top)
+    ctx.save()
+    ctx.translate(x, feet)
+    if (flip) ctx.scale(-1, 1)
+    ctx.drawImage(sheet, col * cw, top - 5, cw, bottom - top + 10,
+      (col * cw - centres[col]) * scale, -size - 5 * scale, cw * scale, size + 10 * scale)
+    ctx.restore()
+  }
+  function elfIcon(elf, running, x, y, size, outfit = 0) {
+    const look = outfit === 1 || outfit === 2 ? outfit : 0
+    if (look && costumes) {
+      const kind = running ? (look === 1 ? 'plum' : 'snow') : 'tailor'
+      const sheet = costumes[kind]
+      if (sheet?.complete && sheet.naturalWidth) {
+        const dir = sprite[elf.facing]
+        const row = running ? dir : look
+        const col = running ? ((elf.x + elf.y) % 2 === 0 ? 0 : 2) : dir
+        costumeIcon(kind, sheet, row, col, x, y + size * .45, size * .96, elf.facing === 'left')
+        return
+      }
+    }
     const pose = elf.held ? (running ? 6 : 3) : 0
     const sheet = running || elf.held ? poses : sprites
     icon(sheet, pose + sprite[elf.facing], x, y, size, elf.facing === 'left')
@@ -87,7 +128,7 @@ export function createBoardArt(ctx, { sprites, stations, poses, extras, reduced 
   return { icon, giftIcon, elfIcon }
 }
 
-export function createBoard(canvas, sprites, stations, poses, { board:BOARD = workshop, extras } = {}) {
+export function createBoard(canvas, sprites, stations, poses, { board:BOARD = workshop, extras, costumes, getOutfit } = {}) {
   const bays = BOARD.bays ?? [BOARD.bay]
   const fixtures = [...BOARD.stations, BOARD.factory, ...bays]
   const width = unit * BOARD.width, height = unit * BOARD.height
@@ -96,7 +137,7 @@ export function createBoard(canvas, sprites, stations, poses, { board:BOARD = wo
   const ctx = canvas.getContext('2d')
   const ice = floor(canvas, BOARD)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  const { icon, giftIcon, elfIcon } = createBoardArt(ctx, { sprites, stations, poses, extras, reduced })
+  const { icon, giftIcon, elfIcon } = createBoardArt(ctx, { sprites, stations, poses, extras, reduced, costumes })
   function shadow(x, y, radius) {
     ctx.beginPath()
     ctx.ellipse(x, y, radius, radius * .26, 0, 0, Math.PI * 2)
@@ -197,6 +238,23 @@ export function createBoard(canvas, sprites, stations, poses, { board:BOARD = wo
             parcel.y + (y - parcel.y) * load, 102 - 58 * load)
         }
         if (delivery && !sleigh && departure > .4) icon(sprites, sprite.bell, x, y + 18, 89, false, pulse * .25)
+        if (active && !sleigh.order && pose?.unseen) {
+          const bob = reduced.matches ? 0 : Math.sin(ms / 180) * 6
+          ctx.save()
+          ctx.translate(x + 48, y - 46 + bob)
+          ctx.beginPath()
+          ctx.arc(0, 0, 26, 0, Math.PI * 2)
+          ctx.fillStyle = '#c81e3f'
+          ctx.fill()
+          ctx.lineWidth = 5
+          ctx.strokeStyle = '#fff5b8'
+          ctx.stroke()
+          ctx.fillStyle = '#fffbe8'
+          ctx.textAlign = 'center'
+          ctx.font = '1000 38px Nunito, sans-serif'
+          ctx.fillText('!', 0, 13)
+          ctx.restore()
+        }
         if (load === 1) burst(x, y, departure)
       } else {
         if (point.paper === 'green' || point.paper === 'gold') icon(extras, point.paper === 'green' ? 6 : 7, x, y - 5, 156)
@@ -275,7 +333,7 @@ export function createBoard(canvas, sprites, stations, poses, { board:BOARD = wo
       ctx.lineWidth = frame.open ? 8 : 4
       ctx.stroke()
     }
-    elfIcon(elf, running, x, feet - size * .45, size)
+    elfIcon(elf, running, x, feet - size * .45, size, getOutfit?.() ?? 0)
 
     carried = null
     if (elf.held) {

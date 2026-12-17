@@ -2,6 +2,7 @@ import { spectator } from './watch.mjs'
 import { canJoin } from './entrance.mjs'
 import { tips } from './tips.mjs'
 import { liveLobby } from './live.mjs'
+import { soloLobby } from './solo.mjs'
 import { createRehearsal } from './rehearsal.mjs'
 import { lodge } from './lodge.mjs'
 import { music } from './music.mjs'
@@ -10,7 +11,9 @@ import { wardrobe } from './progress.mjs'
 const $ = id => document.getElementById(id)
 const params = new URLSearchParams(location.search)
 const live = params.get('live') === '1'
-const player = wardrobe({ live })
+const rehearsal = !live && (params.has('rehearsal') || params.get('full') === '1' || params.get('crowd') === '1' || params.get('demo') === '1')
+const solo = !live && !rehearsal
+const player = wardrobe({ live, solo })
 const band = music($('sound'))
 const panel = $('panel')
 const looks = [...document.querySelectorAll('[data-look]')]
@@ -20,17 +23,32 @@ let start = performance.now(), hintUntil = 0, lastMix = -Infinity
 let prompts = []
 let scene, last, lastUpdate, lastReward, current, paused = false
 const watch = live ? spectator(window, $, () => scene?.stop()) : null
-let room = live ? liveLobby(window, playing => {
+const onPause = playing => {
   paused = playing
   if (playing) last = 'admitted'
   band.pause(playing)
   panel.close()
   scene?.reset()
   lastUpdate = null
-}) : createRehearsal({ demo: params.get('demo') === '1', full: params.get('full') === '1' || params.get('crowd') === '1', crowd: params.get('crowd') === '1' })
+}
+let room = live ? liveLobby(window, onPause)
+  : solo ? soloLobby(window, onPause)
+  : createRehearsal({ demo: params.get('demo') === '1', full: params.get('full') === '1' || params.get('crowd') === '1', crowd: params.get('crowd') === '1' })
 if (live) {
   $('settings').setAttribute('aria-label', 'About the lodge')
   $('mode').textContent = 'Connecting…'
+} else if (solo) {
+  $('settings').setAttribute('aria-label', 'About Elf Lodge')
+  $('mode').textContent = 'Solo Workshop'
+  $('noticeBanner').hidden = false
+  $('openNotice').onclick = () => interact('sign')
+  $('dismissNotice').onclick = () => { $('noticeBanner').hidden = true }
+  $('readSignBtn').onclick = () => interact('sign')
+  $('closeSign').onclick = () => panel.close()
+  $('shiftShort').onclick = () => { panel.close(); room.launch({ level: 'short' }) }
+  $('shiftFull').onclick = () => { panel.close(); room.launch({ level: 'full' }) }
+  $('shiftPractice').onclick = () => { panel.close(); room.launch({ practice: true }) }
+  $('shiftWatch').onclick = () => { panel.close(); room.launch({ watch: true }) }
 }
 const now = () => performance.now() - start
 const plural = count => count === 1 ? 'bell' : 'bells'
@@ -45,10 +63,11 @@ function hint(message) {
 function openPanel(id, title) {
   for (const section of panel.querySelectorAll('section')) section.hidden = section.id !== id
   $('details').hidden = id !== 'controls' && id !== 'welcome'
+  panel.classList.toggle('wood', id === 'signNote')
   $('heading').textContent = title
   lastUpdate = null
   update()
-  panel.showModal()
+  if (!panel.open) panel.showModal()
 }
 
 function interact(spot) {
@@ -62,7 +81,16 @@ function interact(spot) {
     hint('All aboard the Tinsel Express!')
     band.jingle(72, 76, 79, 76, 84)
   }
+  if (spot === 'sign') {
+    band.jingle(74, 79, 83)
+    openPanel('signNote', 'Thank you for Codex Shipmas!')
+  }
   if (spot === 'door' && !panel.open && !paused) {
+    if (solo) {
+      scene?.stop()
+      openPanel('shifts', 'Toy Workshop')
+      return
+    }
     const view = room.view(now())
     if (canJoin(view)) change('join')
     else if (view.state === 'queued' && !view.pending) hint('Already in line · Explore while you wait!')
@@ -82,6 +110,7 @@ function interact(spot) {
 for (const [i, button] of looks.entries()) {
   button.onclick = () => {
     player.wear(i)
+    if (solo) room.outfit(i)
     scene.faceFront()
     panel.close()
     hint(labels[i] + ' suits you!')
@@ -90,6 +119,12 @@ for (const [i, button] of looks.entries()) {
 }
 
 function change(action) {
+  if (solo) {
+    if (action === 'short' || action === 'full') room.launch({ level: action })
+    else if (action === 'practice') room.launch({ practice: true })
+    else if (action === 'shifts') openPanel('shifts', 'Toy Workshop')
+    return
+  }
   if (action === 'leave') scene.stop()
   if (live && action === 'join') hint('Joining the queue…')
   if (live && action === 'leave') hint('Leaving the queue…')
@@ -106,7 +141,9 @@ function change(action) {
 
 $('details').onclick = () => openPanel('ledger', 'Warehouse')
 $('settings').onclick = () => {
-  if (scene) openPanel(live ? 'welcome' : 'controls', live ? 'Elf Lodge' : 'Rehearsal')
+  if (!scene) return
+  if (solo) openPanel('soloWelcome', 'Elf Lodge')
+  else openPanel(live ? 'welcome' : 'controls', live ? 'Elf Lodge' : 'Rehearsal')
 }
 $('full').onclick = () => switchRoom(false)
 $('crowd').onclick = () => switchRoom(true)
@@ -125,6 +162,7 @@ $('priority').onclick = () => { room.act('demo', now()); update() }
 $('advance').onclick = () => change('skip')
 $('disconnect').onclick = () => change('disconnect')
 $('queue').onclick = () => change($('queue').dataset.action)
+$('altShift').onclick = () => change($('altShift').dataset.action)
 $('join').onclick = () => change($('join').dataset.action)
 
 function transition(view) {
@@ -145,9 +183,11 @@ function transition(view) {
     lastReward = result.round
     panel.close()
     const unlock = !player.unlocked(2)
-    if (player.award(result)) {
+    if (solo) player.reload()
+    const credited = player.award(result)
+    if (credited || solo) {
       const reward = result.bells ? '+' + result.bells + ' ' + plural(result.bells) : 'Shift complete'
-      hint(reward + (unlock ? ' · Snow Queen unlocked!' : ' for the team!'))
+      hint(reward + (unlock ? ' · Snow Queen unlocked!' : solo ? ' earned!' : ' for the team!'))
       band.jingle(74, 78, 81, 86, 91)
       scene.celebrate()
     }
@@ -174,6 +214,43 @@ function update() {
   const playing = state === 'admitted', away = state === 'disconnected', queued = state === 'queued'
   const connecting = state === 'connecting'
   if (state !== last) transition(view)
+  if (solo) {
+    const stamp = ['solo', state, result?.round, result?.bells, view.revision, view.unlocked, view.best?.short, view.best?.full, player.bells].join('-')
+    if (stamp === lastUpdate) return
+    lastUpdate = stamp
+    scene.sync(view)
+    $('doorTitle').textContent = 'Workshop'
+    $('door').setAttribute('aria-label', 'Open the workshop to start a solo shift')
+    $('inside').textContent = 'Play solo'
+    $('mode').textContent = 'Solo Workshop'
+    $('curtain').hidden = true
+    $('floor').hidden = false
+    $('roundPlan').hidden = true
+    $('place').hidden = true
+    $('total').textContent = player.bells
+    $('total').setAttribute('aria-label', player.bells + ' ' + plural(player.bells) + ' earned')
+    const { best = { short: 0, full: 0 }, unlocked } = view
+    $('status').textContent = result
+      ? (result.bells ? 'Welcome back! +' + result.bells + ' ' + plural(result.bells) : 'Welcome back!')
+      : 'Ready to pack'
+    $('clock').textContent = best.short || best.full
+      ? 'Best: Tutorial ' + best.short + ' · Level 2 ' + best.full
+      : 'Tutorial 24s · Level 2 · 2m 21s'
+    const primary = $('queue')
+    primary.disabled = false
+    primary.classList.remove('leave')
+    primary.dataset.action = unlocked ? 'full' : 'short'
+    primary.textContent = unlocked ? '▶ Level 2' : '▶ Play tutorial'
+    const alt = $('altShift')
+    alt.hidden = false
+    alt.dataset.action = unlocked ? 'short' : 'practice'
+    alt.textContent = unlocked ? 'Tutorial' : 'Practice'
+    if (!$('shifts').hidden) {
+      $('shiftShortMeta').textContent = '24s · 5×6 workshop' + (best.short ? ' · Best ' + best.short : '')
+      $('shiftFullMeta').textContent = '2m 21s · 7×9 · 4 toys' + (best.full ? ' · Best ' + best.full : '')
+    }
+    return
+  }
   const seconds = at => duration(at - ms)
   const total = live ? view.total : view.queue.length
   const active = live ? view.active : rooms.reduce((n, r) => n + r.roster.length, 0)
@@ -266,7 +343,8 @@ function frame(time) {
 }
 
 try {
-  scene = await lodge($('floor'), interact, band.jingle)
+  scene = await lodge($('floor'), interact, band.jingle, { solo })
+  if (solo) room.ready(player.outfit)
   start = performance.now()
   requestAnimationFrame(frame)
 } catch (error) {

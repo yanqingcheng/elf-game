@@ -4,7 +4,12 @@ A Codex Shipmas rhythm game about wrapping presents before the sleighs tell you 
 Start with the [24-second tutorial](single-player/README.md), then play the full score in a bigger workshop.
 
 Run `python3 -m http.server 8000 --bind 127.0.0.1` from this directory and open
-[Play solo](http://127.0.0.1:8000/single-player/). There is no install step for solo.
+[Play with Elf Lodge](http://127.0.0.1:8000/multiplayer/) or
+[Play solo directly](http://127.0.0.1:8000/single-player/). There is no install or backend needed.
+
+> **Post-event update:** The live Codex Shipmas multiplayer backend has been retired.
+> The full game (including the walkable Elf Lodge, wardrobe, snow chimes, and both
+> workshop levels) now runs entirely locally in your browser as a single-player experience.
 
 ## Pick up a strand
 

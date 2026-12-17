@@ -10,6 +10,12 @@
   <script type="module" src="./main.mjs"></script>
 </head>
 <body>
+  <button id="settingsBtn" class="round" aria-label="Settings" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="3.2"/>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+    </svg>
+  </button>
   <button id="sound" class="round" aria-label="Sound" aria-pressed="true">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor"/>
@@ -81,6 +87,23 @@
     <p><i class="sprite blue"></i><span>Wrong guess? <b>Unwrap</b> in hand. <b>Throw</b> lands on a dotted circle.</span></p>
     <small>Arrows or WASD move · Space handles gifts · F throws · U unwraps</small>
     <form method="dialog"><button class="primary">Got it</button></form>
+  </dialog>
+  <dialog id="prefs" aria-labelledby="prefsTitle">
+    <h2 id="prefsTitle" tabindex="-1">Settings</h2>
+    <label class="pref-row pref-range">
+      <span><b>Audio sync</b><small>Shift if Bluetooth feels early or late</small></span>
+      <output id="prefDelayValue">0 ms</output>
+      <input id="prefDelay" type="range" min="-150" max="150" step="10" value="0">
+    </label>
+    <label class="pref-row">
+      <span><b>Beat click</b><small>Soft woodblock pulse on each beat</small></span>
+      <input id="prefClick" type="checkbox">
+    </label>
+    <label class="pref-row">
+      <span><b>Queue early taps</b><small>Hold one tap for the next beat</small></span>
+      <input id="prefAssist" type="checkbox">
+    </label>
+    <form method="dialog"><button class="primary">Done</button></form>
   </dialog>
   <main id="finish" class="screen" hidden>
     <div class="card">

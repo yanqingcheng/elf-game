@@ -31,6 +31,13 @@
           <span>Wardrobe</span>
         </button>
         <button class="spot" id="presents" aria-label="Start the toy train"><span><i class="engine"></i>Train</span></button>
+        <div id="noticeBanner" role="note" hidden>
+          <button id="openNotice" type="button">
+            <strong>Thank you for Codex Shipmas!</strong>
+            <span>Multiplayer lobby is no longer available — enjoy the game solo.</span>
+          </button>
+          <button id="dismissNotice" type="button" aria-label="Dismiss notice">×</button>
+        </div>
         <canvas width="1000" height="1250" aria-hidden="true"></canvas>
         <button id="map" aria-label="Open map" aria-expanded="false"><canvas width="200" height="200" aria-hidden="true"></canvas></button>
         <button id="closeMap" class="round" aria-label="Close map" hidden>×</button>
@@ -62,6 +69,7 @@
       </div>
       <div class="actions">
         <button class="primary" id="queue" disabled>Loading…</button>
+        <button id="altShift" hidden></button>
         <button id="spectate" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Spectate</button>
       </div>
     </footer>
@@ -97,6 +105,38 @@
       <p>Your crew goes straight from a 24-second tutorial into the full shift (2m 21s). You earn one team score across both levels.</p>
       <p>Tap to walk, use WASD or the arrows, or pick a spot on the map. Play all five musical tiles below the snowflake, ring the tree bell, start the toy train or visit Mrs Claus.</p>
       <p id="population"></p>
+    </section>
+    <section id="soloWelcome" hidden>
+      <p>Welcome to Elf Lodge! Walk around by tapping the snow, using WASD or the arrow keys, or opening the minimap.</p>
+      <p>Step across the five snow chimes below the snowflake, ring the tree bell to unlock <b>Sugar Plum</b>, launch the toy train, or visit Mrs Claus’s wardrobe. Your chosen outfit comes right into the workshop with you!</p>
+      <p>Finish any shift to unlock <b>Snow Queen</b>. Bells and best scores are saved right in this browser.</p>
+      <button id="readSignBtn" class="choice" type="button">Read Shipmas thank-you sign</button>
+    </section>
+    <section id="signNote" hidden>
+      <p>The live multiplayer lobby is no longer available now that the event has wrapped up. Thank you for coming together to pack, toss, and ship gifts with us!</p>
+      <p>Feel free to enjoy Elf Lodge and the full game as a local single-player experience — everything runs right in your browser, offline.</p>
+      <button id="closeSign" class="primary" type="button">Happy Shipmas!</button>
+    </section>
+    <section id="shifts" hidden>
+      <p>Choose a solo shift — no waiting in line.</p>
+      <div class="shift-list">
+        <button id="shiftShort" class="shift-btn primary" type="button">
+          <b>▶ Level 1 · Tutorial</b>
+          <small id="shiftShortMeta">24s · 5×6 workshop</small>
+        </button>
+        <button id="shiftFull" class="shift-btn" type="button">
+          <b>▶ Level 2 · Full shift</b>
+          <small id="shiftFullMeta">2m 21s · 7×9 · 4 toys</small>
+        </button>
+        <button id="shiftPractice" class="shift-btn" type="button">
+          <b>Practice · no timer</b>
+          <small>Learn one shipment at your pace</small>
+        </button>
+        <button id="shiftWatch" class="shift-btn" type="button">
+          <b>Watch a run</b>
+          <small>See two quick deliveries</small>
+        </button>
+      </div>
     </section>
     <button id="details" class="choice" hidden>Warehouse details</button>
     <div id="place"></div>
