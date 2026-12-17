@@ -1,9 +1,4 @@
-const destinations = {
-  tree: [277, 645],
-  presents: [165, 646],
-  door: [500, 537],
-  shop: [719, 685],
-}
+import { clamp, floorPoint, landmarks, normalise, position, side, spawn } from './plaza.mjs'
 
 // Each row has a different baseline. Anchor the feet and the centre of the
 // face, leaving room behind a walking sprite for the flying scarf.
@@ -38,6 +33,11 @@ function walk(actor, dt, speed) {
     actor.y += dy * travel / distance
     actor.distance += travel
   }
+  const legal = floorPoint(actor.x, actor.y)
+  if (legal.y !== actor.y) {
+    // Pass below the tree and the stall before walking into a corner.
+    actor.x = clamp(actor.x, 590, 2410)
+  }
   if (distance <= travel) {
     actor.target = null
     return spot
@@ -51,26 +51,91 @@ export async function lodge(floor, interact) {
     image('../assets/sprites.webp'), image('art/tailor.webp'),
     image('art/walk.webp'), image('art/plum.webp'), image('art/snow.webp'),
   ])
-  const me = elf(500, 850)
-  const guests = [elf(188, 810), elf(813, 941)]
+  const art = await image('art/square.webp')
+  const map = floor.querySelector('#map')
+  const mini = map.querySelector('canvas').getContext('2d')
+  const me = elf(1500, 1530)
+  const guests = new Map()
   let previous = 0, jingled = -Infinity, train = -Infinity, reward = -Infinity
+  let cameraX = 1000, cameraY = 905, self, lastMap = -Infinity
+  let moved = false
+  const canvas = ctx.canvas
+  const resize = () => {
+    if (!floor.clientHeight) return
+    canvas.width = Math.round(1250 * floor.clientWidth / floor.clientHeight)
+  }
+  new ResizeObserver(resize).observe(floor)
+  resize()
 
   function go(x, y, spot) {
-    x = Math.max(96, Math.min(904, x))
-    y = Math.max(x < 315 ? 620 : x > 675 ? 675 : 525, Math.min(1060, y))
-    me.target = { x, y, spot }
+    moved = true
+    me.target = { ...floorPoint(x, y), spot }
+  }
+
+  function closeMap() {
+    map.classList.remove('big')
+    map.setAttribute('aria-expanded', 'false')
   }
 
   floor.onclick = event => {
     const id = event.target.closest('button')?.id
-    if (id) return go(...destinations[id], id)
+    if (id === 'map') {
+      if (!map.classList.contains('big')) {
+        map.classList.add('big')
+        map.setAttribute('aria-expanded', 'true')
+        lastMap = -Infinity
+        return
+      }
+      if (event.detail) {
+        const rect = map.getBoundingClientRect()
+        go((event.clientX - rect.left) * side / rect.width, (event.clientY - rect.top) * side / rect.height)
+      }
+      closeMap()
+      return
+    }
+    closeMap()
+    if (id) return go(...landmarks[id], id)
     const rect = floor.getBoundingClientRect()
-    go((event.clientX - rect.left) * 1000 / rect.width, (event.clientY - rect.top) * 1250 / rect.height)
+    const x = cameraX + (event.clientX - rect.left) * canvas.width / rect.width
+    const y = cameraY + (event.clientY - rect.top) * canvas.height / rect.height
+    if (y < 510 && Math.abs(x - 1500) < 245) return go(...landmarks.door, 'door')
+    if (x < 550 && y < 920) {
+      const spot = y < 720 ? 'tree' : 'presents'
+      return go(...landmarks[spot], spot)
+    }
+    if (x > 2350 && y < 935) return go(...landmarks.shop, 'shop')
+    go(x, y)
   }
 
   function step(key) {
-    const [dx, dy] = { ArrowLeft: [-110, 0], ArrowRight: [110, 0], ArrowUp: [0, -100], ArrowDown: [0, 100] }[key]
+    closeMap()
+    const [dx, dy] = { ArrowLeft: [-155, 0], ArrowRight: [155, 0], ArrowUp: [0, -155], ArrowDown: [0, 155] }[key]
     go(me.x + dx, me.y + dy)
+  }
+
+  function sync(view) {
+    const people = view.live ? view.elves || [] : view.guests.map((id, i) => ({ id, look: (i + 1) % 3 }))
+    const seen = new Set()
+    people.forEach((person, i) => {
+      if (person?.id == null || seen.has(person.id)) return
+      const located = Number.isFinite(person.x) && Number.isFinite(person.y)
+      const at = located ? position(person.x, person.y) : spawn(i)
+      if (person.id === view.self) {
+        if (self !== view.self && !moved && located) Object.assign(me, at)
+        self = view.self
+        return
+      }
+      seen.add(person.id)
+      let guest = guests.get(person.id)
+      if (!guest) {
+        const pt = !view.live && people.length < 4 ? { x: 1245 + i * 505, y: 1480 + i * 195 } : at
+        guest = { ...elf(pt.x, pt.y), home: pt, seed: i }
+        guests.set(person.id, guest)
+      }
+      guest.look = [0, 1, 2].includes(person.look) ? person.look : 0
+      if (located && (guest.x !== at.x || guest.y !== at.y)) guest.target = at
+    })
+    for (const id of guests.keys()) if (!seen.has(id)) guests.delete(id)
   }
 
   function icon(sheet, frame, x, y, size, flip = false) {
@@ -88,7 +153,7 @@ export async function lodge(floor, interact) {
   function shadow(x, y, size, selected = false) {
     ctx.beginPath()
     ctx.ellipse(x, y, size * .365, size * .09, 0, 0, 2 * Math.PI)
-    ctx.fillStyle = '#24091780'
+    ctx.fillStyle = '#152d6059'
     ctx.fill()
     if (selected) {
       ctx.strokeStyle = '#ffffab'
@@ -102,7 +167,7 @@ export async function lodge(floor, interact) {
 
   function drawElf(actor, look, blink, reduced) {
     const { x, y, facing, distance, flip, target } = actor
-    const size = actor === me ? 204 : 160
+    const size = actor === me ? 163 : 121
     const stride = Math.floor(distance / (size * .32)) % 4
     const standing = look ? 1 : 0
     ctx.save()
@@ -133,69 +198,98 @@ export async function lodge(floor, interact) {
     ctx.restore()
   }
 
-  function draw(ms, outfit, mouth, reduced) {
+  function drawMap(ms) {
+    const big = map.classList.contains('big')
+    if (ms - lastMap < (big ? 70 : 160)) return
+    lastMap = ms
+    const size = big ? 800 : 200
+    if (mini.canvas.width !== size) mini.canvas.width = mini.canvas.height = size
+    mini.setTransform(size / side, 0, 0, size / side, 0, 0)
+    mini.drawImage(art, 0, 0, side, side)
+    for (const actor of [...guests.values(), me]) {
+      const mine = actor === me
+      mini.beginPath()
+      mini.arc(actor.x, actor.y, mine ? 82 : 37, 0, Math.PI * 2)
+      mini.fillStyle = mine ? '#ffce2b' : '#103e78'
+      mini.fill()
+      mini.lineWidth = mine ? 25 : 10
+      mini.strokeStyle = mine ? '#60101c' : '#fff'
+      mini.stroke()
+    }
+    mini.lineWidth = 29
+    mini.strokeStyle = '#092349'
+    mini.strokeRect(cameraX, cameraY, canvas.width, 1250)
+  }
+
+  function draw(ms, outfit, mouth, reduced, room, view) {
     const dt = Math.min(60, ms - previous)
     previous = ms
-    const spot = walk(me, dt, 1)
+    const spot = walk(me, dt, 1.04)
     if (spot) {
       if (spot === 'tree') jingled = ms
       if (spot === 'presents') train = ms
       interact(spot)
     }
-    ctx.clearRect(0, 0, 1000, 1250)
-    shadow(852, 566, 231)
-    icon(1, mouth, 852, 566, 231)
-    ctx.font = '900 54px Nunito, sans-serif'
+    if (view.live) room.walk(...normalise(me), outfit)
+    cameraX = Math.round(clamp(me.x - canvas.width / 2, 0, side - canvas.width))
+    cameraY = Math.round(clamp(me.y - 695, 0, side - 1250))
+    ctx.setTransform(1, 0, 0, 1, -cameraX, -cameraY)
+    ctx.drawImage(art, 0, 0, side, side)
+    shadow(2580, 915, 205)
+    icon(1, mouth, 2580, 915, 205)
+    ctx.font = '900 64px Nunito, sans-serif'
     ctx.fillStyle = '#fff6ad'
     ctx.strokeStyle = '#512916'
     ctx.lineWidth = 9
-    const noteY = reduced ? 380 : 406 - ms % 1200 * .08
-    ctx.strokeText('♪', 730, noteY)
-    ctx.fillText('♪', 730, noteY)
+    const noteY = reduced ? 760 : 822 - ms % 1200 * .08
+    ctx.strokeText('♪', 2455, noteY)
+    ctx.fillText('♪', 2455, noteY)
+    icon(0, 8, 267, 638, 162)
     if (me.target) {
       const { x, y } = me.target
       ctx.beginPath()
       ctx.ellipse(x, y, 43, 14, 0, 0, 2 * Math.PI)
-      ctx.strokeStyle = '#fffaca'
-      ctx.lineWidth = 5
+      ctx.strokeStyle = '#155196'
+      ctx.lineWidth = 6
       ctx.stroke()
     }
-    for (const [i, guest] of guests.entries()) {
-      const cycle = Math.floor((ms + i * 1900) / 4800)
-      if (cycle !== guest.cycle) {
+    const visible = [me]
+    for (const guest of guests.values()) {
+      const i = guest.seed
+      const cycle = Math.floor((ms + i * 731) / 4050)
+      if (!view.live && !reduced && cycle !== guest.cycle) {
         guest.cycle = cycle
-        const [x, y] = (i ? [[813, 941], [668, 986], [779, 835]] : [[188, 810], [304, 969], [153, 881]])[cycle % 3]
-        guest.target = reduced || !cycle ? null : { x, y }
+        const angle = i * 5.1 + cycle * 1.85
+        guest.target = floorPoint(guest.home.x + 136 * Math.sin(angle), guest.home.y + 139 * Math.cos(angle))
       }
-      if (guest.target) {
-        walk(guest, dt, .39)
-        if (!guest.target) guest.facing = 0
-      }
+      if (guest.target) walk(guest, dt, view.live ? 1.08 : .33)
+      if (guest.x > cameraX - 120 && guest.x < cameraX + canvas.width + 120 &&
+          guest.y > cameraY - 10 && guest.y < cameraY + 1400) visible.push(guest)
     }
-    for (const actor of [me, ...guests].sort((a, b) => a.y - b.y)) {
-      const i = guests.indexOf(actor)
-      drawElf(actor, i < 0 ? outfit : i + 1, (ms + (i + 2) * 1466) % 4950 < 145, reduced)
+    for (const actor of visible.sort((a, b) => a.y - b.y)) {
+      drawElf(actor, actor === me ? outfit : actor.look, (ms + ((actor.seed ?? 0) + 2) * 1466) % 4950 < 145, reduced)
     }
-    tag.classList.toggle('below', me.y < 621)
-    tag.style.left = me.x / 10 + '%'
-    tag.style.top = (me.y + (me.y < 621 ? 40 : -234)) / 12.5 + '%'
-    sparks(120, 290, ms - jingled, reduced)
-    sparks(me.x, me.y - 155, ms - reward, reduced)
+    tag.style.left = (me.x - cameraX) * 100 / canvas.width + '%'
+    tag.style.top = (me.y - cameraY - 185) / 12.5 + '%'
+    sparks(270, 520, ms - jingled, reduced)
+    sparks(me.x, me.y - 115, ms - reward, reduced)
     const elapsed = ms - train
     if (elapsed >= 0 && elapsed < 6100) {
-      // Stop on the rug long enough to spot the little train and its cargo.
-      const x = reduced ? 485 : Math.min(655, -90 + elapsed * .45) + Math.max(0, elapsed - 4400) * .48
-      const y = 1105
-      shadow(x, y, 132)
-      icon(0, 4, x, y, 113)
-      for (let i = 1; i <= 3; i++) icon(0, i % 2 ? 6 : 7, x - i * 116, y, 85)
+      const x = reduced ? 590 : Math.min(700, -90 + elapsed * .5) + Math.max(0, elapsed - 4400) * 1.6
+      shadow(x, 1150, 132)
+      icon(0, 4, x, 1150, 113)
+      for (let i = 1; i <= 3; i++) icon(0, i % 2 ? 6 : 7, x - i * 116, 1150, 85)
     }
+    drawMap(ms)
   }
 
   return {
-    draw, step, me,
+    draw, step, me, sync,
     reset() {
-      Object.assign(me, elf(500, 850))
+      closeMap()
+      Object.assign(me, elf(1500, 1530))
+      moved = false
+      self = null
       jingled = train = reward = -Infinity
     },
     faceFront() { me.facing = 0; me.flip = false },

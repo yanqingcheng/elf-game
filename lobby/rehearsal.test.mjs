@@ -157,3 +157,18 @@ test('the first free turn is honoured even when the browser skips intermediate f
     }
   }
 })
+
+test('100 elves share the same line and the 76th visitor reaches the tenth staggered start', () => {
+  const hall = createRehearsal({ crowd: true })
+  const first = hall.act('join', 0)
+  assert.equal(first.position, 76)
+  assert.equal(first.guests.length, 75)
+  assert.equal(first.turnAt, 80000)
+  for (let i = 0; i < 10; i++) {
+    const view = hall.view(i * 8000)
+    assert.equal(view.position, 76 - 8 * i)
+    assert.equal(new Set([...view.guests, ...view.rooms.flatMap(r => r.roster), 'You']).size, 100)
+  }
+  assert.equal(hall.view(first.turnAt).state, 'admitted')
+  assert.equal(hall.view(first.turnAt + 24000).state, 'returned')
+})

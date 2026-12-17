@@ -30,8 +30,9 @@
         <button class="spot" id="shop" aria-label="Visit Mrs Claus’s wardrobe" aria-haspopup="dialog">
           <span>Wardrobe</span>
         </button>
-        <button class="spot" id="presents" aria-label="Open a present under the tree"></button>
+        <button class="spot" id="presents" aria-label="Open a present under the tree"><i class="parcel"></i></button>
         <canvas width="1000" height="1250" aria-hidden="true"></canvas>
+        <button id="map" aria-label="Open map, then tap a destination" aria-expanded="false"><canvas width="200" height="200" aria-hidden="true"></canvas></button>
         <b id="you" aria-hidden="true">YOU</b>
         <div id="hint" role="status">Tap the floor to walk</div>
       </div>
@@ -71,6 +72,7 @@
     <section id="controls" hidden>
       <p>The other elves and shifts are simulated. Tap to walk or use the arrow keys. Visit the bell, presents and wardrobe.</p>
       <button id="full" class="choice"></button>
+      <button id="crowd" class="choice">Simulate 100 elves</button>
       <button id="priority" class="choice" aria-pressed="false">Demo priority</button>
       <small id="explain"></small>
       <button id="advance" class="choice">Start next shift now</button>

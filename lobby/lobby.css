@@ -14,7 +14,7 @@ h1 small{display:block;margin-top:7px;font-size:11px;text-transform:uppercase;le
 h1 small::before,h1 small::after{content:'✦';padding:0 6px}
 .round{width:44px;height:44px;border-radius:50%;font-size:26px;background:linear-gradient(#20537d,#0b254b);border:2px solid #ffe190;box-shadow:inset 0 2px #fff4,0 3px #031632,0 5px 9px #06213abc;display:grid;place-items:center}
 svg{width:24px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-.room{isolation:isolate;position:relative;aspect-ratio:4/5;border-radius:22px;box-shadow:0 0 0 3px #ffe091,0 0 0 6px #69311c,0 6px 24px #010c26;overflow:hidden;container-type:inline-size;background:#683528 url(art/lodge.webp) center/cover}
+.room{isolation:isolate;position:relative;aspect-ratio:4/5;border-radius:22px;box-shadow:0 0 0 3px #ffe091,0 0 0 6px #69311c,0 6px 24px #010c26;overflow:hidden;container-type:size;background:#683528 url(art/lodge.webp) center/cover}
 #floor,canvas,#curtain{position:absolute;inset:0;width:100%;height:100%}
 #floor{touch-action:manipulation;cursor:crosshair}
 canvas,#you,#hint{pointer-events:none}
@@ -97,4 +97,28 @@ dialog{padding:24px 17px;max-height:94dvh}
   dialog h2{margin-bottom:8px}
   dialog p{margin:6px 0}
   #controls button{padding:8px 10px}
+}
+#floor>canvas{z-index:-1}
+#floor{isolation:isolate}
+#map{position:absolute;right:2%;bottom:1.8%;width:22%;max-width:116px;aspect-ratio:1;border:3px solid #ffe195;border-radius:16%;box-shadow:0 0 0 2px #442135,0 3px 8px #0005;overflow:hidden;background:#cfe9ff}
+#map.big{inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(92%,106cqh);max-width:none;border-radius:18px;z-index:8;box-shadow:0 0 0 999px #06153499}
+#hint{left:2%;translate:0;max-width:72%;padding:.36em .74em;font-size:clamp(12px,3.5cqw,17px);background:#11274cec}
+#door,#shop,#tree,#presents{top:2%;height:clamp(44px,12%,73px);width:14%;align-items:center}
+#tree{left:1.5%}
+#presents{left:16.5%}
+#shop{width:29%;right:1.5%}
+#door{left:31%;width:37%}
+#door span,#shop span,#tree span,#presents i{margin:0}
+#tree span,#presents i{width:clamp(39px,12cqw,64px);filter:drop-shadow(0 3px 3px #07163480)}
+#shop span,#door span{padding:.4em .65em}
+#presents i{display:block}
+#map:hover{border-color:white}
+#map.big canvas{background-color:#cdeaff}
+@media(min-width:850px) and (min-height:666px){
+ main{width:min(90vw,calc((100dvh - 252px) * 1.36),1100px)}
+ .room{aspect-ratio:1.36}
+ footer{width:min(100%,620px);justify-self:center}
+ #hint{left:50%;translate:-50% 0;max-width:58%}
+ #tree{left:1%}#presents{left:12%}#tree,#presents{width:10%}
+ #door{width:30%;left:35%}#shop{width:24%}
 }

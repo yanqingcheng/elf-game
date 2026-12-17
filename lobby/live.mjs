@@ -3,6 +3,7 @@
 export function liveLobby(host, onPlaying) {
   let data, result, pending, deadline, returnAt
   let revision = 0, playing = false
+  let lastWalk = -Infinity, previous
   const clock = () => host.performance.now()
   const count = n => Number.isSafeInteger(n) && n >= 0
   const send = type => {
@@ -11,6 +12,7 @@ export function liveLobby(host, onPlaying) {
 
   function connect() {
     data = null
+    previous = null
     pending = 'reconnect'
     deadline = clock() + 8000
     send('lodge-ready')
@@ -45,6 +47,7 @@ export function liveLobby(host, onPlaying) {
     const wait = Number.isFinite(msg.waitMs) ? Math.max(0, msg.waitMs) : 0
     returnAt = clock() + wait
     data = { position: msg.position, total: msg.total, active: msg.active, online: msg.online,
+      self: msg.self, elves: Array.isArray(msg.elves) ? msg.elves : data?.elves,
       demo: msg.demo === true, result, revision: ++revision }
     pause(false)
   })
@@ -69,6 +72,14 @@ export function liveLobby(host, onPlaying) {
     return { ...data, live: true, state, pending, nextStart, turnAt: nextStart, playing }
   }
 
+  function walk(x, y, look) {
+    if (!data || playing || clock() - lastWalk < 340) return
+    if (previous && previous.x === x && previous.y === y && previous.look === look) return
+    previous = { type: 'walk', x, y, look }
+    lastWalk = clock()
+    host.parent.postMessage(previous, host.location.origin)
+  }
+
   connect()
-  return { view, act }
+  return { view, act, walk }
 }

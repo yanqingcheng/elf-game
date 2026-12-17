@@ -14,7 +14,7 @@ const looks = [...document.querySelectorAll('[data-look]')]
 const labels = ['Evergreen', 'Sugar Plum', 'Snow Queen']
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 let start = performance.now(), hintUntil = 0, lastMix = -Infinity
-let scene, last, lastUpdate, lastReward, paused = false
+let scene, last, lastUpdate, lastReward, current, paused = false
 let room = live ? liveLobby(window, playing => {
   paused = playing
   if (playing) last = 'admitted'
@@ -22,7 +22,7 @@ let room = live ? liveLobby(window, playing => {
   panel.close()
   scene?.reset()
   lastUpdate = null
-}) : createRehearsal({ demo: params.get('demo') === '1', full: params.get('full') === '1' })
+}) : createRehearsal({ demo: params.get('demo') === '1', full: params.get('full') === '1' || params.get('crowd') === '1', crowd: params.get('crowd') === '1' })
 if (live) {
   $('settings').setAttribute('aria-label', 'About the lodge')
   $('mode').textContent = 'Connecting…'
@@ -92,15 +92,17 @@ function change(action) {
 $('settings').onclick = () => {
   if (scene) openPanel(live ? 'welcome' : 'controls', live ? 'Elf Lodge' : 'Rehearsal')
 }
-$('full').onclick = () => {
+$('full').onclick = () => switchRoom(false)
+$('crowd').onclick = () => switchRoom(true)
+function switchRoom(crowd) {
   const view = room.view(now())
   if (live || view.state !== 'idle' && view.state !== 'returned') return
   panel.close()
-  room = createRehearsal({ demo: view.demo, full: !view.full })
+  room = createRehearsal({ demo: view.demo, full: crowd || !view.full, crowd })
   start = performance.now()
   last = lastUpdate = lastReward = null
   scene.reset()
-  hint(view.full ? 'Two elves per shift' : 'Three rooms, eight elves each')
+  hint(crowd ? '76 in the square · 24 packing' : view.full ? 'Two elves per shift' : 'Three rooms, eight elves each')
   update()
 }
 $('priority').onclick = () => { room.act('demo', now()); update() }
@@ -152,6 +154,7 @@ function duration(ms) {
 function update() {
   const ms = now()
   const view = room.view(ms)
+  current = view
   const { state, demo, rooms, nextStart, result, pending } = view
   const playing = state === 'admitted', away = state === 'disconnected', queued = state === 'queued'
   const connecting = state === 'connecting'
@@ -162,9 +165,10 @@ function update() {
   const stamp = [state, view.round, view.position, view.revision, demo, pending, total, seconds(nextStart)].join('-')
   if (stamp === lastUpdate) return
   lastUpdate = stamp
+  scene.sync(view)
   const seats = live ? 24 : view.capacity * rooms.length
   $('inside').textContent = active == null ? '…' : active + '/' + seats + ' inside'
-  $('mode').textContent = demo ? 'Demo priority' : !live ? 'Local rehearsal' :
+  $('mode').textContent = demo ? 'Demo priority' : view.crowd ? '100 elf rehearsal' : !live ? 'Local rehearsal' :
     connecting ? 'Connecting…' : away ? 'Offline' : view.online + ' online'
   $('curtain').hidden = !(playing || away)
   $('floor').hidden = playing || away
@@ -199,6 +203,8 @@ function update() {
     return
   }
   if (!$('controls').hidden) {
+    $('crowd').hidden = view.crowd
+    $('crowd').disabled = queued || playing || away
     $('full').disabled = queued || playing || away
     $('full').textContent = view.full ? 'Simulate 1 room of 2' : 'Simulate 3 rooms of 8'
     $('priority').setAttribute('aria-pressed', String(demo))
@@ -216,7 +222,7 @@ function update() {
       crew.textContent = shift.roster.join(' · ')
       $('workers').append(title, crew)
     }
-    $('line').textContent = view.queue.join(' · ') || 'Nobody yet'
+    $('line').textContent = view.queue.slice(0, 8).join(' · ') + (total > 8 ? ' · +' + (total - 8) : '') || 'Nobody yet'
   }
 }
 
@@ -230,10 +236,10 @@ function frame(time) {
   }
   if (!busy) {
     if (now() >= hintUntil) {
-      $('hint').textContent = matchMedia('(pointer: coarse)').matches ? 'Tap the floor to walk' : 'Click to walk or use the arrow keys'
+      $('hint').textContent = matchMedia('(pointer: coarse)').matches ? 'Tap to walk · Map to explore' : 'Click to walk · Arrows to move'
       hintUntil = Infinity
     }
-    scene.draw(time, player.outfit, band.mouth(), reduced.matches)
+    scene.draw(time, player.outfit, band.mouth(), reduced.matches, room, current)
   }
   requestAnimationFrame(frame)
 }

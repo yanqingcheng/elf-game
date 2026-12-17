@@ -61,9 +61,11 @@ const names = [
 
 // Local clock and pretend visitors only. In the full rehearsal, rooms start
 // eight seconds apart so you can see one turn over while the others keep going.
-export function createRehearsal({ demo = false, full = false } = {}) {
+export function createRehearsal({ demo = false, crowd = false, full = crowd } = {}) {
   const [count, capacity, interval] = full ? [3, 8, 8000] : [1, 2, 12000]
-  const visitors = names.slice(0, (count + 1) * capacity)
+  const visitors = crowd ? Array.from({ length: 99 }, (_, i) => 'Elf ' + (i + 1)) :
+    names.slice(0, (count + 1) * capacity)
+  const waiting = crowd ? 75 : capacity - 1
   const presenters = demo ? ['You'] : []
   const turns = createTurns(capacity, presenters)
   let nextStart = interval, nextRoom = 0, filled = false
@@ -84,7 +86,7 @@ export function createRehearsal({ demo = false, full = false } = {}) {
     invite(capacity)
     turns.start(i, (i + 1) * interval, 0)
   }
-  invite(capacity - 1)
+  invite(waiting)
 
   function advance(now) {
     while (true) {
@@ -97,7 +99,7 @@ export function createRehearsal({ demo = false, full = false } = {}) {
       turns.start(nextRoom, nextStart + count * interval, bells)
       nextRoom = (nextRoom + 1) % count
       nextStart += interval
-      invite(capacity - 1)
+      invite(waiting)
       filled = false
     }
   }
@@ -109,7 +111,7 @@ export function createRehearsal({ demo = false, full = false } = {}) {
     const turnAt = me.position ? nextStart + wait * interval : null
     const active = new Set(me.rooms.flatMap(shift => shift.roster))
     const guests = visitors.filter(elf => !active.has(elf))
-    return { ...me.rooms[nextRoom], ...me, guests, nextStart, turnAt, demo, full }
+    return { ...me.rooms[nextRoom], ...me, guests, nextStart, turnAt, demo, full, crowd }
   }
 
   function act(action, now) {

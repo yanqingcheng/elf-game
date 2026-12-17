@@ -117,9 +117,9 @@ function orchestra(context) {
 
   function mix(x, y, busy) {
     const t = context.currentTime
-    const near = (a, b) => Math.max(0, 1 - Math.hypot(x - a, y - b) / 680)
-    voice.gain.setTargetAtTime(busy ? 0 : .065 + near(752, 630) ** 2, t, .12)
-    chimes.gain.setTargetAtTime(busy ? .12 : .19 + near(217, 600), t, .12)
+    const near = (a, b) => Math.max(0, 1 - Math.hypot(x - a, y - b) / 1300)
+    voice.gain.setTargetAtTime(busy ? 0 : .065 + near(2430, 940) ** 2, t, .12)
+    chimes.gain.setTargetAtTime(busy ? .12 : .19 + near(430, 880), t, .12)
     master.gain.setTargetAtTime(busy ? .39 : .65, t, .08)
     schedule()
   }
