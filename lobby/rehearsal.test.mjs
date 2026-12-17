@@ -89,3 +89,71 @@ test('resolve the boundary before a same-time input, even after a long frame', (
   assert.equal(room.act('leave', late.turnAt).state, 'admitted')
   assert.equal(room.view(nextStart * 100).result.round, 3)
 })
+
+test('three staggered shifts of eight never share a seat or award another room’s result', () => {
+  const hall = createRehearsal({ full: true })
+  const idle = hall.view(0)
+  assert.equal(idle.rooms.length, 3)
+  assert.deepEqual(idle.rooms.map(room => room.roster.length), [8, 8, 8])
+  assert.equal(new Set(idle.rooms.flatMap(room => room.roster)).size, 24)
+  const tick = idle.nextStart
+  const late = hall.act('join', tick - 1)
+  assert.equal(late.position, 9)
+  assert.equal(late.turnAt, 2 * tick)
+  assert.equal(hall.view(tick).position, 1)
+  const shift = hall.view(late.turnAt)
+  assert.equal(shift.state, 'admitted')
+  assert.equal(shift.room, 1)
+  assert.equal(shift.endsAt, 5 * tick)
+  for (const time of [3 * tick, 4 * tick, 5 * tick - 1]) {
+    const other = hall.view(time)
+    assert.equal(other.state, 'admitted')
+    assert.deepEqual(other.roster, shift.roster)
+    assert.equal(other.result, null)
+    assert.equal(new Set(other.rooms.flatMap(room => room.roster)).size, 24)
+  }
+  const back = hall.view(shift.endsAt)
+  assert.equal(back.state, 'returned')
+  assert.equal(back.result.round, shift.round)
+})
+
+test('disconnect, rejoin another room and finish only that new shift', () => {
+  const hall = createRehearsal({ full: true })
+  const { turnAt } = hall.act('join', 0)
+  const first = hall.view(turnAt)
+  hall.act('disconnect', turnAt + 10)
+  hall.act('reconnect', turnAt + 20)
+  const second = hall.view(hall.act('join', turnAt + 30).turnAt)
+  assert.notEqual(second.room, first.room)
+  assert.equal(hall.view(first.endsAt).state, 'admitted')
+  assert.equal(hall.view(second.endsAt).result.round, second.round)
+})
+
+test('changing presentation priority is reversible and never moves anyone already inside', () => {
+  const hall = createRehearsal({ full: true })
+  const { nextStart } = hall.view(0)
+  const queued = hall.act('join', nextStart - 1)
+  const first = hall.act('demo', nextStart - 1)
+  assert.equal(first.position, 1)
+  assert.equal(first.turnAt, nextStart)
+  assert.deepEqual(first.rooms, queued.rooms)
+  assert.deepEqual(hall.act('demo', nextStart - 1), queued)
+})
+
+test('the first free turn is honoured even when the browser skips intermediate frames', () => {
+  for (const full of [true, false]) {
+    for (const demo of [true, false]) {
+      const hall = createRehearsal({ full, demo })
+      const { nextStart, rooms } = hall.view(0)
+      for (let i = 0; i < 20; i++) {
+        const at = (i * 5 + .45 + (i % 2) * .4) * nextStart
+        const wait = hall.act('join', at)
+        assert.equal(hall.view(wait.turnAt - 1).state, 'queued')
+        const inside = hall.view(wait.turnAt)
+        assert.equal(inside.state, 'admitted')
+        assert.equal(inside.endsAt, wait.turnAt + rooms.length * nextStart)
+        assert.equal(hall.view(inside.endsAt + 5).result.round, inside.round)
+      }
+    }
+  }
+})
