@@ -1,5 +1,5 @@
 import { rate } from './kit.mjs'
-import { renderer } from './render.mjs'
+import { pages, renderer } from './render.mjs'
 import { score } from './score.mjs'
 
 // Use only the public view. Wrapping switches to the visible wrapping paper.
@@ -53,21 +53,26 @@ export function createMusic(context, { length = 'short', tempi, destination = co
     setMix(mix)
   }
 
+  function buffers({ layers, time }) {
+    const clips = {}
+    for (const [part, [left, right]] of Object.entries(layers)) {
+      const clip = context.createBuffer(2, left.length, rate)
+      clip.copyToChannel(left, 0)
+      clip.copyToChannel(right, 1)
+      clips[part] = clip
+    }
+    return { clips, time }
+  }
+
   // The short cut occupies 19.6 MiB as three stereo buffers. Render it once,
   // before choosing the downbeat, so even a blocked tab cannot starve the beat.
   const lead = 180 / piece.timing.stocking.bpm
-  const { layers } = renderer(piece, -lead)(lead + piece.duration)
-  const clips = {}
-  for (const [part, [left, right]] of Object.entries(layers)) {
-    const clip = context.createBuffer(2, left.length, rate)
-    clip.copyToChannel(left, 0)
-    clip.copyToChannel(right, 1)
-    clips[part] = clip
-  }
+  const short = length === 'short' ? buffers(renderer(piece, -lead)(lead + piece.duration)) : null
   let zero
   const active = new Set()
   function stop() {
     for (const node of active) {
+      node.onended = null
       node.stop()
       node.disconnect()
     }
@@ -81,23 +86,53 @@ export function createMusic(context, { length = 'short', tempi, destination = co
     zero = undefined
   }
 
+  function play({ clips }, when, offset, advance) {
+    const skip = Math.max(0, context.currentTime - when)
+    if (offset + skip >= clips.backing.duration) return false
+    for (const [part, clip] of Object.entries(clips)) {
+      const node = context.createBufferSource()
+      node.buffer = clip
+      node.connect(faders[part])
+      active.add(node)
+      node.onended = () => {
+        active.delete(node)
+        if (part === 'backing') advance?.()
+      }
+      node.start(when + skip, offset + skip)
+    }
+    return true
+  }
+
   function start({ at, offset = 0, countIn = false } = {}) {
     if (zero !== undefined) stop()
     if (!Number.isFinite(offset) || offset < 0 || offset >= piece.duration) {
       throw new RangeError('Start offset is outside the track')
     }
     const from = countIn && !offset ? -lead : offset
-    const when = at ?? context.currentTime + .08
-    const skip = Math.max(0, context.currentTime - when)
-    zero = when - from
-    if (from + skip >= piece.duration) return zero
-    for (const [part, clip] of Object.entries(clips)) {
-      const node = context.createBufferSource()
-      node.buffer = clip
-      node.connect(faders[part])
-      active.add(node)
-      node.onended = () => active.delete(node)
-      node.start(when + skip, lead + from + skip)
+    if (short) {
+      const when = at ?? context.currentTime + .08
+      zero = when - from
+      play(short, when, lead + from)
+      return zero
+    }
+
+    // Keep three pages queued. Only the backing advances the whole orchestra.
+    // A suspended audio clock naturally suspends the producer too.
+    const late = at === undefined ? 0 : Math.max(0, context.currentTime - at)
+    const stream = pages(piece, from + late)
+    const next = () => {
+      const page = stream.next().value
+      return page && buffers(page)
+    }
+    const ready = [next(), next(), next()]
+    zero = (at ?? context.currentTime + .08) - from
+    function advance() {
+      for (let page; (page = next());) {
+        if (play(page, zero + page.time, 0, advance)) break
+      }
+    }
+    for (const page of ready) {
+      if (page && !play(page, zero + page.time, 0, advance)) advance()
     }
     return zero
   }

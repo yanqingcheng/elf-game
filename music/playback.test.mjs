@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMusic } from './player.mjs'
+import { renderer } from './render.mjs'
+import { score } from './score.mjs'
 
 // Record only the scheduling boundary. Use the real score and rendered samples.
-test('all 48 short-round steps are queued before play can stall the main thread', () => {
+function recorder() {
   const scheduled = []
   const context = {
     currentTime: 4,
@@ -17,6 +19,11 @@ test('all 48 short-round steps are queued before play can stall the main thread'
       start(when, offset) { scheduled.push({ node: this, when, offset }) },
     }),
   }
+  return { context, scheduled }
+}
+
+test('all 48 short-round steps are queued before play can stall the main thread', () => {
+  const { context, scheduled } = recorder()
   const music = createMusic(context)
   try {
     const zero = music.start({ at: 5, countIn: true })
@@ -41,4 +48,35 @@ test('all 48 short-round steps are queued before play can stall the main thread'
   } finally {
     music.stop()
   }
+})
+
+test('five streaming parts reconstruct the continuous coda across joins, seek and stop', () => {
+  const { context, scheduled } = recorder()
+  const music = createMusic(context, { length: 'full' })
+  const from = 133
+  const at = 6
+  assert.equal(music.start({ at, offset: from }), at - from)
+  assert.equal(scheduled.length, 15)
+  const { rate } = scheduled[0].node.buffer
+  // All five sources end. Only one of them should queue the last page.
+  context.currentTime = at + scheduled[0].node.buffer.duration
+  for (const { node } of scheduled.slice(0, 5)) node.onended()
+  assert.equal(scheduled.length, 20)
+  const { layers } = renderer(score('full'), from)(music.duration - from)
+  for (const [index, part] of music.parts.entries()) {
+    const expected = layers[part][0]
+    const actual = new Float32Array(expected.length)
+    for (let n = index; n < scheduled.length; n += music.parts.length) {
+      const { node, when, offset } = scheduled[n]
+      const pos = Math.round((when - at) * rate)
+      assert.equal(offset, 0)
+      const samples = node.buffer[0]
+      assert.ok(pos + samples.length <= actual.length)
+      for (let i = 0; i < samples.length; i++) actual[pos + i] += samples[i]
+    }
+    const mismatch = actual.findIndex((v, i) => !(Math.abs(v - expected[i]) < 1e-6))
+    assert.equal(mismatch, -1, part + ' discontinuity at frame ' + mismatch)
+  }
+  music.stop()
+  assert.ok(scheduled.slice(5).every(({ node }) => node.stopped && node.onended === null))
 })

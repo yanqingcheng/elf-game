@@ -34,3 +34,20 @@ test('a carried box, a pile, and a delivered gift only contribute their public a
   assert.deepEqual(giftMix(elf, [{ ...box, x: 3 }]), giftMix(elf, []))
   assert.equal(giftMix(elf, []).brass, 0)
 })
+
+test('the full arrangement holds all 320 steps and both count-ins on the game clock', () => {
+  const { timing, duration, events, parts } = score('full')
+  assert.equal(timing.warning, 48000)
+  assert.equal(timing.shipping.start, 51200)
+  assert.equal(timing.shipping.end, 140800)
+  assert.equal(duration, 142)
+  const pulses = events.filter(e => e.voice === 'kick').map(e => Math.round(1000 * e.time))
+  assert.deepEqual(pulses, [
+    -1500, -1000, -500, ...timing.stocking.offsets, 50000, 50400, 50800, ...timing.shipping.offsets,
+  ])
+  for (const part of parts) {
+    const live = events.filter(e => e.part === part)
+    assert.ok(live.some(e => e.time >= 0 && e.time < 8), part + ' missing at the opening')
+    assert.ok(live.some(e => e.time >= 140.4 && e.time < 140.8), part + ' missing the final chord')
+  }
+})

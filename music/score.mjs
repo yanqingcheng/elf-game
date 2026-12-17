@@ -1,10 +1,11 @@
+import { stockingVariations, shippingVariations } from './full.mjs'
 import { roundTiming } from './timing.mjs'
 import { plum, trepak } from './phrases.mjs'
 import { arrange, choir, desk } from './ensemble.mjs'
 
-function stocking(d) {
+function stocking(d, ending) {
   const { hit, run } = d
-  arrange(d, plum, 'tiptoe', ['celesta', 'celesta', 'celesta', 'celesta'], true)
+  arrange(d, plum, 'tiptoe', ['celesta', 'celesta', 'celesta', 'celesta'], ending)
   run('chimes', 'harp', 0, .167, 'E3 B3 E4 G4 B4 E5', .14, .93, -.34)
   hit('brass', 'bassoon', 0, 'E3', .159, .35)
   run('brass', 'clarinet', 3.5, .25, 'B3 C4 B3 . F#4 D#4', .134, .2, -.24)
@@ -15,6 +16,7 @@ function stocking(d) {
   hit('strings', 'violin', 10, 'A4', .157, 1.49, -.32)
   run('brass', 'oboe', 10.5, .5, 'E4 A4 C5 B4', .118, .42, -.27)
   run('arcade', 'glock', 12, .5, 'B5 . C6 . B5', .089, .65, .25)
+  if (!ending) return
   // Bassoon tumbles down in the answer to the celesta.
   run('brass', 'bassoon', 14.25, .25, 'G3 F#3 E3 D#3 E3', .209, .23, -.22)
   hit('backing', 'celesta', 15, 76, .19, .73)
@@ -81,17 +83,31 @@ function crossing(events, t) {
 }
 
 export function score(length = 'short', tempi) {
-  if (length !== 'short') throw new RangeError('Only the short arrangement is scored so far')
   const timing = roundTiming(length, tempi)
   const events = []
   knocks(events, [-3, -2, -1].map(i => i * 60 / timing.stocking.bpm))
-  stocking(desk(events, 0, 60 / timing.stocking.bpm))
+  const first = desk(events, 0, 60 / timing.stocking.bpm)
+  const second = desk(events, timing.shipping.start / 1000, 60 / timing.shipping.bpm)
+  stocking(first, length === 'short')
   crossing(events, timing)
-  shipping(desk(events, timing.shipping.start / 1000, 60 / timing.shipping.bpm))
+  shipping(second)
   const parts = ['backing', 'chimes', 'brass']
-  for (const e of events) {
-    if (e.part === 'strings') e.part = 'brass'
-    if (e.part === 'arcade') e.part = 'chimes'
+  if (length === 'full') {
+    stockingVariations(first)
+    shippingVariations(second)
+    parts.push('strings', 'arcade')
+    // With its own gift the little synth has to carry a duet by itself.
+    for (const e of events) {
+      if (e.part === 'arcade' && e.voice === 'chip') {
+        e.volume *= 2.19
+        e.gate *= 1.15
+      }
+    }
+  } else {
+    for (const e of events) {
+      if (e.part === 'strings') e.part = 'brass'
+      if (e.part === 'arcade') e.part = 'chimes'
+    }
   }
   return { timing, parts, events: events.sort((a, b) => a.time - b.time), duration: timing.shipping.end / 1000 + 1.2 }
 }

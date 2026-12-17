@@ -44,7 +44,7 @@ function drums(hit, i, style, close) {
     return
   }
   if (i % 2) drum('snare', .009, light ? .139 : .207)
-  if (style === 'stomp' && i % 4 === 2) drum('kick', .52, .21, 0, 65)
+  if (style === 'stomp' && i % 4 === 2) drum('snare', .52, .137, -.29, 53)
   drum('hat', .51, light ? .077 : .117, .22, 58)
   if (!light || i % 4 === 2) drum('hat', .76, .055, -.26, 65)
   if (i % 8 === 6) drum('snare', .75, .077, -.24, 66)

@@ -76,3 +76,34 @@ export function renderer(piece, from = 0) {
     return { time: start / rate, layers }
   }
 }
+
+// Five full-length stereo buffers would take 175 MiB. Stream them in sync
+// instead. Adjacent sources share 5 ms with complementary ramps, so browser
+// resampling never encounters a hard edge in the middle of a sustained note.
+export function* pages(piece, from) {
+  const render = renderer(piece, from)
+  const overlap = Math.round(.005 * rate)
+  const total = Math.round(piece.duration * rate)
+  let carry = null
+  for (let block; (block = render(2.4));) {
+    const head = carry ? overlap : 0
+    const end = Math.round(block.time * rate) + block.layers.backing[0].length
+    const next = {}
+    for (const part of piece.parts) {
+      next[part] = []
+      block.layers[part] = block.layers[part].map((samples, channel) => {
+        const data = new Float32Array(head + samples.length)
+        if (head) data.set(carry[part][channel])
+        data.set(samples, head)
+        if (end < total) {
+          const tail = data.subarray(-overlap)
+          next[part][channel] = tail.map((sample, i) => sample * i / (overlap - 1))
+          for (let i = 0; i < overlap; i++) tail[i] -= next[part][channel][i]
+        }
+        return data
+      })
+    }
+    carry = next
+    yield { time: block.time - head / rate, layers: block.layers }
+  }
+}
