@@ -1,17 +1,12 @@
 import { roundTiming } from '../music/timing.mjs'
+import { BOARD, ahead, at, canLand, directions, obstruction, throwZone } from './warehouse.mjs'
 
-export const RULES_VERSION = 1
-export const BOARD = {
-  width: 5, height: 6,
-  bay: { x: 2, y: 0 },
-  stations: [{ x: 1, y: 2, paper: 'red' }, { x: 3, y: 2, paper: 'blue' }],
-  factory: { x: 2, y: 5 },
-}
+export { BOARD }
+export const RULES_VERSION = 2
 
 const timing = roundTiming('short')
 const shippingBeat = timing.stocking.offsets.length
 const totalBeats = shippingBeat + timing.shipping.offsets.length
-const directions = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] }
 
 // Mulberry32. Store the cursor in the snapshot so a replay can resume mid-round.
 function choose(state, options) {
@@ -23,10 +18,11 @@ function choose(state, options) {
 }
 
 export function createGame(seed = 1) {
+  if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new RangeError('Use a uint32 seed')
   const state = {
     version: RULES_VERSION, seed, rng: seed, beat: -1, phase: 'stocking', score: 0,
-    elf: { x: 2, y: 4, facing: 'left', held: null },
-    gifts: [], order: null,
+    elf: { ...BOARD.outlet, facing: 'left', held: null },
+    gifts: [], order: null, incoming: [], shipped: [],
   }
   const left = choose(state, ['train', 'bear'])
   state.gifts = [
@@ -37,23 +33,11 @@ export function createGame(seed = 1) {
     toy: choose(state, state.gifts).toy, paper: choose(state, ['blue', 'red']),
     quantity: 1, destination: 'London',
   }
+  // Preselect supply so throwing cannot change the conveyor or future demand.
+  state.incoming = [8, 24, 40].map((beat, i) => ({
+    beat, gift: { id: i + 3, toy: choose(state, ['train', 'bear']), paper: null },
+  }))
   return state
-}
-
-function ahead({ x, y, facing }) {
-  const [dx, dy] = directions[facing]
-  return { x: x + dx, y: y + dy }
-}
-
-const at = point => item => point.x === item.x && point.y === item.y
-
-function obstruction(state, square) {
-  const { x, y } = square
-  if (x < 0 || y < 0 || x >= BOARD.width || y >= BOARD.height) return 'wall'
-  if (at(square)(BOARD.factory)) return 'factory'
-  if (at(square)(BOARD.bay)) return 'bay'
-  if (BOARD.stations.some(at(square))) return 'station'
-  if (state.gifts.some(at(square))) return 'gift'
 }
 
 function visibleGift({ id, toy, paper }) {
@@ -61,7 +45,8 @@ function visibleGift({ id, toy, paper }) {
   return paper ? box : { ...box, toy }
 }
 
-export function playerView({ phase, beat, score, elf, gifts, order }) {
+export function playerView(state) {
+  const { phase, beat, score, elf, gifts, order } = state
   const distance = Math.abs(elf.x - BOARD.bay.x) + Math.abs(elf.y - BOARD.bay.y)
   return {
     phase, beat, score,
@@ -71,7 +56,7 @@ export function playerView({ phase, beat, score, elf, gifts, order }) {
     sleigh: phase === 'shipping' && order
       ? { remaining: totalBeats - beat, order: distance === 1 ? { ...order } : null }
       : null,
-    throwZone: [],
+    throwZone: throwZone(state).map(cell => ({ ...cell })),
   }
 }
 
@@ -96,12 +81,14 @@ function use(state, target) {
     if (state.phase !== 'shipping' || !order || order.toy !== held.toy || order.paper !== held.paper) {
       return { type: 'reject' }
     }
+    state.shipped.push(held)
     elf.held = null
     state.order = null
     state.score++
     return { type: 'deliver' }
   }
   if (tile) return blocked(tile)
+  if (!canLand(state, target)) return blocked('unsafe')
   gifts.push({ ...held, ...target })
   elf.held = null
   return { type: 'place' }
@@ -123,6 +110,15 @@ function act(state, action) {
     elf.held.paper = null
     return { type: 'unwrap' }
   }
+  if (action === 'throw') {
+    if (!elf.held) return blocked('empty')
+    const options = throwZone(state)
+    if (!options.length) return blocked('no-landing')
+    const to = { ...choose(state, options) }
+    state.gifts.push({ ...elf.held, ...to })
+    elf.held = null
+    return { type: 'throw', from: { x: elf.x, y: elf.y }, to }
+  }
   throw new RangeError('Unknown action: ' + action)
 }
 
@@ -140,6 +136,11 @@ export function step(previous, beatIndex, intents = []) {
     events.push({ type: 'phase', phase: state.phase }, { type: 'arrive' })
   }
   if (intents.length) events.push(act(state, intents[0].action))
+  if (state.incoming[0]?.beat <= beatIndex && canLand(state, BOARD.outlet)) {
+    const { gift } = state.incoming.shift()
+    state.gifts.push({ ...gift, ...BOARD.outlet })
+    events.push({ type: 'supply' })
+  }
   if (beatIndex === totalBeats - 1) {
     state.phase = 'finished'
     events.push({ type: 'phase', phase: state.phase })

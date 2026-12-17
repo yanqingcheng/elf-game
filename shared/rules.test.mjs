@@ -65,3 +65,63 @@ test('delivery on the final playable beat counts exactly once', () => {
   assert.equal(events.at(-1).phase, 'finished')
   assert.deepEqual(step(state, 48, [{ action: 'use' }]), { state, events: [] })
 })
+
+function play(actions) {
+  const intents = actions.split(' ').flatMap((action, beat) => action === '-' ? [] : [{ action, beat }])
+  return replay({ ...win, intents })
+}
+
+test('a wrong parcel stays wrapped until the elf unwraps and returns to a bench', () => {
+  const trace = play('use up up right use use up - - - - - - - - - use unwrap use down left use up use')
+  assert.equal(trace[5].events[0].reason, 'wrapped')
+  assert.deepEqual(trace[16].events, [
+    { type: 'phase', phase: 'shipping' }, { type: 'arrive' }, { type: 'reject' },
+  ])
+  assert.deepEqual(playerView(trace[16].state).elf.held, { id: 1, shape: 'box', paper: 'blue' })
+  assert.equal(playerView(trace[17].state).elf.held.toy, 'bear')
+  assert.equal(trace[18].events[0].type, 'reject')
+  assert.equal(trace[23].state.score, 1)
+  const wrongToy = play('right use up up left use up - - - - - - - - - use')
+  assert.deepEqual(wrongToy[16].events, trace[16].events)
+  assert.equal(wrongToy[47].state.score, 0)
+})
+
+test('blocking the outlet preserves a parcel and queued gifts arrive in order', () => {
+  const trace = play('use up up left use up down down use - - - - - - - - - - - - - - - - use')
+  const floor = playerView(trace[8].state).gifts.find(g => g.id === 1)
+  assert.deepEqual(floor, { x: 2, y: 4, id: 1, shape: 'box', paper: 'red' })
+  assert.equal(trace[24].state.incoming[0].gift.id, 3)
+  assert.deepEqual(trace[25].events, [{ type: 'pickup' }, { type: 'supply' }])
+  assert.equal(trace[25].state.elf.held.id, 1)
+  assert.equal(trace[25].state.gifts.at(-1).id, 3)
+  for (const { state } of trace) {
+    const inventory = [...state.gifts, state.elf.held, ...state.incoming.map(i => i.gift), ...state.shipped]
+    assert.deepEqual(inventory.filter(Boolean).map(g => g.id).sort(), [1, 2, 3, 4, 5])
+  }
+})
+
+test('a seeded throw clears an obstacle without exposing the toy, a wall keeps it in hand', () => {
+  const route = 'use up up left use throw'
+  const trace = play(route)
+  assert.deepEqual(play(route), trace)
+  const [flight] = trace[5].events
+  assert.equal(flight.type, 'throw')
+  assert.deepEqual(flight.from, { x: 2, y: 2 })
+  assert.equal(flight.to.x, 0)
+  assert.ok(playerView(trace[4].state).throwZone.some(p => p.x === flight.to.x && p.y === flight.to.y))
+  const landed = playerView(trace[5].state).gifts.find(g => g.id === 1)
+  assert.deepEqual(landed, { ...flight.to, id: 1, shape: 'box', paper: 'red' })
+  const wall = play('use left left throw')
+  assert.equal(wall[3].events[0].reason, 'no-landing')
+  assert.deepEqual(wall[3].state.elf, wall[2].state.elf)
+})
+
+test('a drop cannot seal the last approach to a gift in a corner', () => {
+  const start = createGame()
+  start.elf = { x: 0, y: 2, facing: 'up', held: start.incoming.shift().gift }
+  Object.assign(start.gifts[0], { x: 0, y: 0 })
+  Object.assign(start.gifts[1], { x: 1, y: 0 })
+  const result = step(start, 0, [{ action: 'use' }])
+  assert.equal(result.events[0].reason, 'unsafe')
+  assert.deepEqual(result.state.elf, start.elf)
+})

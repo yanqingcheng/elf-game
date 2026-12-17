@@ -23,7 +23,7 @@ const view = playerView(state)
   A repeated beat does nothing. A gap throws so a missed idle beat surfaces.
 - The caller judges tap timing. Pass `[]` for idle, otherwise one intent.
   Actions are `up`, `right`, `down`, `left`, `use` (take, place, wrap or load)
-  and `unwrap`. Solo takes the first action only. A blocked step still turns.
+  `throw` and `unwrap`. Solo takes the first action only. A blocked step still turns.
 - Give graphics and sound only `BOARD`, `playerView(state)` and `events`.
   Coordinates start at the top left. The view gives `beat`, `phase`, `score`,
   `elf` (position, facing and held gift or null), `target` (possibly outside),
@@ -31,12 +31,25 @@ const view = playerView(state)
   Wrapped gifts expose just a numeric ID, shape and paper (`red` or `blue`).
   An active sleigh shows `remaining` beats and an `order` only while adjacent.
 - Events use `type` for `phase` (with `phase`), `arrive`, `move`, `blocked`
-  (with `reason`), `pickup`, `place`, `wrap`, `unwrap`, `reject` and `deliver`.
+  (with `reason`), `pickup`, `place`, `wrap`, `unwrap`, `reject`, `deliver`,
+  `supply` and `throw` (with `from` and `to`).
+
+## Short-board trials
+
+Version 2 starts with two gifts on a five-by-six floor. Three more queue on
+beats 8, 24 and 40. After each action the oldest due gift tries to enter.
+The outlet, both stations, the bay and every box must stay reachable after
+any arrival, throw or placement. Empty corners may temporarily close off.
+
+Throws aim two to four squares ahead here. The proposed five to ten needs
+a larger board. The view gives candidate squares in `throwZone`. A throw
+chooses one by seed and lands in one beat. With no safe landing the elf
+keeps the gift.
 
 ## Next
 
-This first pass starts with two gifts on a five-by-six floor. Continued
-supply, throw previews and checks for recoverable blockages come next.
+This fixture covers one elf and one single-gift order. Larger layouts, more
+orders and partial loads are still open.
 The [room strand](../multiplayer/) owns multiple actors, disputed actions and
 reconnection. Compare the state and events from this replay after every beat
 before adding those rules.
