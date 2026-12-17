@@ -3,11 +3,13 @@ import { WebSocketServer, WebSocket } from 'ws'
 import { maxSeats } from '../../shared/coop.mjs'
 import { admit, advance, code, command, newRoom, nextWake, Refusal, snapshot } from './room.mjs'
 import { lodge } from './lodge.mjs'
+import { spectators } from './spectators.mjs'
 import { memoryStore } from './memory.mjs'
 
 function send(ws, message) {
   if (ws.readyState !== WebSocket.OPEN) return
   if (ws.bufferedAmount > 131072) return ws.close(1013, 'Slow connection')
+  if (message.type === 'lodge') message.spectate = true
   ws.send(JSON.stringify(message))
 }
 
@@ -18,6 +20,7 @@ export function createService({
   const wss = new WebSocketServer({ server, path: '/api/ws', maxPayload: 1536 })
   const groups = new Map()
   const lobby = lodge(store, capacity, send)
+  const tv = spectators(send)
 
   function schedule(group, room) {
     clearTimeout(group.timer)
@@ -36,6 +39,7 @@ export function createService({
   }
 
   store.subscribe((room, update) => {
+    tv.observe(room, update)
     if (update.closed || update.tickets) lobby.refresh()
     if (update.tickets) lobby.assign(room, update.tickets, attach)
     const group = groups.get(room.id)
@@ -66,6 +70,7 @@ export function createService({
   }
 
   function detach(ws) {
+    tv.watch(ws, false)
     if (ws.inLodge) return lobby.close(ws)
     const group = groups.get(ws.room)
     if (!group?.sockets.delete(ws)) return
@@ -90,6 +95,7 @@ export function createService({
   }
 
   function attach(ws,room,result) {
+    tv.watch(ws, false)
     const id = room.id
     ws.room = id
     ws.seat = result.seat
@@ -106,6 +112,10 @@ export function createService({
     if (!m || typeof m.type !== 'string') throw new Refusal('Bad message.')
     if (m.type === 'ping' && Number.isFinite(m.echo)) {
       return send(ws, { type:'pong', echo:m.echo, now:Date.now() })
+    }
+    if (m.type === 'spectate') {
+      if (ws.inLodge && typeof m.active === 'boolean') tv.watch(ws, m.active)
+      return
     }
     if (ws.inLodge) return lobby.receive(ws,m)
     if (!ws.room) {
@@ -139,7 +149,8 @@ export function createService({
       chain = chain.then(() => ws.readyState === WebSocket.OPEN && receive(ws, m)).catch(error => {
         if (!(error instanceof Refusal)) console.error('room operation', error.code || error.name)
         const reason = error instanceof Refusal ? error.message : 'Service unavailable. Please retry.'
-        send(ws, m?.type === 'tap' ? { type:'reject', beat:m.beat, run:m.run, reason } : { type:'error', reason })
+        send(ws, m?.type === 'tap' ? { type:'reject', beat:m.beat, run:m.run, reason } :
+          { type:'error', reason, command:typeof m?.type === 'string' ? m.type : undefined })
         if (!ws.room || !(error instanceof Refusal)) ws.close(1013)
       })
     })
