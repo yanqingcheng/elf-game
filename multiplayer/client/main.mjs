@@ -1,7 +1,8 @@
 import { beatInput } from './input.mjs'
 import { frameAt } from '../../single-player/rhythm/timeline.mjs'
 import { controls, describe, mission, paperName, response } from '../../single-player/guidance.mjs'
-import { beats, cueTiming, estimate, timing } from '../time.mjs'
+import { beats, cueTiming, timing } from '../time.mjs'
+import { clockSync } from './clock.mjs'
 import { soundtrack } from './audio.mjs'
 import { crew } from './crew.mjs'
 
@@ -10,7 +11,7 @@ const set = (id, text) => { if ($(id).textContent !== String(text)) $(id).textCo
 const keys = { arrowleft:'left',arrowright:'right',arrowup:'up',arrowdown:'down',' ':'use',f:'throw',u:'unwrap' }
 const sound = soundtrack()
 const endpoint = location.protocol === 'https:' ? 'wss://shipmas-coop.vercel.app/api/ws' : 'ws://' + location.host + '/api/ws'
-let ws, me, state, clock, draw, playing, ping, animation, input, until = 0, resynced
+let ws, me, state, clock, draw, playing, animation, input, until = 0, resynced
 let reconnects = 0, errors = 0, misses = 0, local = [], remote = []
 let room = location.hash.slice(1)
 let audience = false, lastLodge, queued = false
@@ -79,11 +80,9 @@ function error(reason) {
   $('retry').hidden = false
   $('begin').hidden = $('invite').hidden = true
 }
-function sync() {
-  ping = []
-  send('ping',{echo:performance.now()})
-}
+const sync = clockSync(echo => send('ping',{echo}))
 function connect() {
+  sync.cancel()
   stop()
   lastLodge = null
   queued = false
@@ -112,8 +111,7 @@ function connect() {
       state = me = null
       room = ''
       show('lounge')
-      await audio
-      if (ws === socket && !clock) sync()
+      if (!clock) sync.start()
     }
     if (m.type === 'lodge') {
       lastLodge = m
@@ -125,16 +123,16 @@ function connect() {
       if (audience) { queued = false; post({ type:'playing' }) }
       else history.replaceState(null,'',location.pathname+location.search+'#'+room)
       $('link').value = location.href
-      await audio
-      if (ws === socket && !clock) sync()
+      if (!clock) sync.start()
     }
     if (m.type === 'pong') {
-      const now = performance.now()
-      ping.push({ rtt:now-m.echo, offset:m.now-(now+m.echo)/2 })
-      if (ping.length < 12) return send('ping',{echo:now})
-      clearTimeout(timeout)
+      const sample = sync.reply(m)
+      if (!sample) return
       const first = !clock
-      clock = estimate(ping)
+      if (first) await audio
+      if (ws !== socket || failed || socket.readyState !== WebSocket.OPEN) return
+      clearTimeout(timeout)
+      clock = sample
       reconnects = 0
       if (first) {
         if (me) { send('ready'); refresh() }
@@ -168,7 +166,9 @@ function connect() {
   }
   socket.onclose = () => {
     clearTimeout(timeout)
-    if (socket !== ws || failed) return
+    if (socket !== ws) return
+    sync.cancel()
+    if (failed) return
     if (audience && !me) {
       post({type:'disconnected'})
       return
@@ -251,7 +251,7 @@ function tick() {
     set('tip',state.view.score ? 'You did it together!' : 'Face the arch and load a matching gift.')
     return
   }
-  if (frame.phase === 'warning' && !resynced) { resynced = true; sync() }
+  if (frame.phase === 'warning' && !resynced) { resynced = true; sync.start() }
   const count = frame.phase === 'warning' ? 'THE SLEIGHS ARE COMING' : frame.count
   $('count').hidden = !count
   set('count', count || '')
@@ -287,6 +287,7 @@ function tap(action, stamp) {
   requestAnimationFrame(() => local.push(Math.round(performance.now()-stamp)))
 }
 function leave() {
+  sync.cancel()
   if (me) send('leave')
   audience = queued = false
   lastLodge = null
