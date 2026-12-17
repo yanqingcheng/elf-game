@@ -108,3 +108,42 @@ kbd{margin-left:5px;font:inherit;font-size:12px;opacity:.8}
   .rhythm b{transform:none}
   button:active{translate:none}
 }
+/* Leave both thumbs in reach when the phone is turned sideways. */
+@media (max-height:480px) and (min-aspect-ratio:3/2){
+  .screen{min-height:0}
+  #home,#game{
+    display:grid;justify-content:center;justify-items:center;align-content:center;
+    gap:5px 2vw;grid-template-columns:min(41vw,75dvh) min(52vw,380px);
+  }
+  #home{grid-template-rows:auto auto auto}
+  .credit,h1,.hero{grid-column:1}
+  h1,.hero{width:min(38vw,59dvh)}
+  .menu{grid-column:2;grid-row:1/4}
+  #pitch{font-size:14px;max-width:235px}
+  #game{
+    --w:min(52vw,380px);
+    --btn:clamp(44px,13dvh,58px);
+    grid-template-rows:auto auto 26px 21px auto;
+    padding:6px 0 max(12px,env(safe-area-inset-bottom));
+  }
+  .frame{grid-area:1/1/6/2;width:min(100%,calc((100dvh - var(--bottom) - 16px) * .83))}
+  #game>*:not(.frame){grid-column:2}
+  #mission{font-size:15px}
+  #ticket{padding:0 5px;font-size:14px;gap:3px}
+  #ticket:after{display:none}
+  .rhythm{width:85%}
+  .pad{grid-template-columns:repeat(3,clamp(46px,9vw,63px))}
+  .controls{gap:10px}
+  .clock{flex-direction:column;align-items:center}
+  #held{font-size:11px}
+  #use{font-size:17px}
+  #use.dim{font-size:14px}
+  kbd{display:none}
+  .card{gap:6px;padding:10px 26px;margin:0}
+  .card i{width:52px;height:52px}
+  .card h2{font-size:24px}
+  dialog[open]{max-width:min(94vw,650px);display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;font-size:13px;padding:10px 14px}
+  dialog h2,dialog p:first-of-type,dialog form,dialog small{grid-column:1/-1;margin:0;justify-content:center}
+  dialog p{margin:0}
+  dialog .primary{font-size:17px;min-width:160px}
+}
