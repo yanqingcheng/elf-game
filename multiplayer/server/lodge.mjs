@@ -2,14 +2,14 @@ import { admit, code, command, newRoom, Refusal } from './room.mjs'
 import { timing } from '../time.mjs'
 
 const duration = timing.shipping.end + 2400
-export function shift(ids, capacity, now) {
+export function shift(ids, capacity, now, length = 'short') {
   const room = newRoom(code(), now, capacity)
   const tickets = {}
   for (const id of ids) {
     tickets[id] = admit(room, now, id)
-    command(room, now, id, { type:'ready' })
+    command(room, now, id, { type:'ready', full:length === 'full' })
   }
-  command(room, now, ids[0], { type:'start', tutorial:true })
+  command(room, now, ids[0], { type:'start', length, tutorial:length === 'short' })
   room.audience = true
   return {room, update:{tickets}}
 }

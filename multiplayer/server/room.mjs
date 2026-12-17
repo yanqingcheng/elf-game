@@ -1,11 +1,12 @@
 import { randomBytes, randomInt, createHash } from 'node:crypto'
-import { createGame, maxSeats, playerView, RULES_VERSION, step } from '../../shared/coop.mjs'
-import { actions, beats, grace, timing, windowMs } from '../time.mjs'
+import { createGame, maxSeats, playerView, step } from '../../shared/coop.mjs'
+import { actions, grace, returnDelay, schedule, windowMs } from '../time.mjs'
 
 export const code = () => randomBytes(18).toString('base64url')
 const digest = token => createHash('sha256').update(token).digest('hex')
 const reconnectMs = 8000
 const live = room => room.run && room.game.phase !== 'finished'
+const endsAt = run => run.zero + schedule(run.length).timing.shipping.end
 export class Refusal extends Error {}
 function requireThat(ok, message) {
   if (!ok) throw new Refusal(message)
@@ -43,27 +44,34 @@ export function command(room, now, connection, m) {
   }
   if (m.type === 'ready') {
     seat.ready = true
+    seat.full = m.full === true
     return {}
   }
   if (m.type === 'start') {
-    requireThat(seat === room.seats[0], 'Only the host can start.')
-    requireThat(!live(room) && (!room.run || now >= room.run.zero + timing.shipping.end), 'Already playing.')
+    requireThat(!room.audience && seat === room.seats[0], 'Only the host can start.')
+    requireThat(!live(room) && (!room.run || now >= endsAt(room.run)), 'Already playing.')
     requireThat(room.seats.length >= 2 && room.seats.every(s => s.connection && s.ready), 'Waiting for the other elves.')
+    const { length = 'short' } = m
+    requireThat(length === 'short' || length === 'full', 'Unknown shift length.')
+    requireThat(length !== 'full' || room.seats.every(s => s.full), 'Everyone must refresh for Level 2.')
     const roster = room.seats.map(s => s.id)
-    const zero = now + 2400
-    room.run = { id: code(), version: RULES_VERSION, zero, roster }
-    room.game = createGame(m.tutorial ? 1 : randomInt(0x100000000), roster)
+    const zero = now + schedule(length).leadIn
+    room.game = createGame(m.tutorial ? 1 : randomInt(0x100000000), roster, length)
+    room.run = { id: code(), version: room.game.version, zero, roster, length }
+    // A host can start a long shift near the end of an invite's lifetime.
+    room.expires = Math.max(room.expires, endsAt(room.run) + reconnectMs)
     room.replay = []
     room.pending = []
     return {}
   }
   requireThat(m.type === 'tap' && live(room) && room.run.id === m.run, 'stale')
   const { beat, action, error } = m
+  const { beats, timing, length } = schedule(room.run.length)
   requireThat(actions.includes(action) && Number.isInteger(beat) && beat >= 0 && beat < beats.length, 'invalid')
   const dt = now - room.run.zero - beats[beat]
   requireThat(beat > room.game.beat && dt <= grace, 'late')
-  requireThat(dt >= -windowMs(beat) - 15, 'early')
-  requireThat(Number.isFinite(error) && Math.abs(error) <= windowMs(beat) &&
+  requireThat(dt >= -windowMs(beat,length) - 15, 'early')
+  requireThat(Number.isFinite(error) && Math.abs(error) <= windowMs(beat,length) &&
     (beat !== 0 && beat !== timing.stocking.offsets.length || error >= 0), 'miss')
   requireThat(!room.pending.some(i => i.seat === seat.id && i.beat === beat), 'duplicate')
   const intent = { seat: seat.id, beat, action, error }
@@ -71,8 +79,8 @@ export function command(room, now, connection, m) {
 }
 
 export function nextWake(room) {
-  const next = live(room) ? room.run.zero + beats[room.game.beat + 1] + grace : Infinity
-  const returning = room.audience && !live(room) ? room.run.zero + timing.shipping.end + 250 : Infinity
+  const next = live(room) ? room.run.zero + schedule(room.run.length).beats[room.game.beat + 1] + grace : Infinity
+  const returning = room.audience && !live(room) ? endsAt(room.run) + returnDelay : Infinity
   return Math.min(next, returning, room.expires, ...room.seats.map(s => s.until ?? Infinity))
 }
 
@@ -82,9 +90,10 @@ export function advance(room, now, intent) {
   const update = intent ? { intent } : {}
   room.seats = room.seats.filter(s => s.until === null || s.until > now)
   if (!room.seats.length || now >= room.expires) return { closed: true }
-  if (room.audience && !live(room) && now >= room.run.zero + timing.shipping.end + 250) {
-    return { closed:true, result:{ round:room.run.id, bells:room.game.score } }
+  if (room.audience && !live(room) && now >= endsAt(room.run) + returnDelay) {
+    return { closed:true, result:{ round:room.run.id, bells:room.game.score, length:room.run.length ?? 'short' } }
   }
+  const { beats } = schedule(room.run?.length)
   while (live(room)) {
     const beat = room.game.beat + 1
     // A tap can beat a delayed timer. Close overdue beats in order before
@@ -116,7 +125,7 @@ export function advance(room, now, intent) {
 export function snapshot(room, seat, events = []) {
   return {
     type: 'state', seq: room.seq, capacity: room.capacity, run: room.run,
-    seats: room.seats.map(s => ({ id: s.id, online: !!s.connection, ready: s.ready })),
+    seats: room.seats.map(s => ({ id: s.id, online: !!s.connection, ready: s.ready, full: !!s.full })),
     view: room.game ? playerView(room.game, seat) : null,
     pending: room.pending, events,
   }
