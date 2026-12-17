@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "seed": 1,
+  "intents": [
+    { "beat": 0, "action": "use" },
+    { "beat": 1, "action": "up" },
+    { "beat": 2, "action": "up" },
+    { "beat": 3, "action": "left" },
+    { "beat": 4, "action": "use" },
+    { "beat": 5, "action": "up" },
+    { "beat": 20, "action": "use" }
+  ]
+}

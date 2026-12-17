@@ -1,5 +1,42 @@
 # Shared game rules
 
-This is the home of the deterministic [beat contract](../SPEC.md#shared-game-rules-and-multiplayer-architecture).
-Keep the rules usable in plain Node and the browser. One complete short round has
-48 playable beats. Use [the music clock](../music/timing.mjs) for their offsets.
+Solo and the future room can replay the same 24-second round in Node or the
+browser. Run `node --test shared/rules.test.mjs` from the repo root. The
+[winning run](win.json) takes a bear, wraps it in red, sees the order on beat
+16 and earns one bell on beat 20. An omitted beat means idle.
+
+## Calling the rules
+
+```js
+import { BOARD, createGame, playerView, step } from './shared/rules.mjs'
+
+const start = createGame(1)
+const { state, events } = step(start, 0, [{ action: 'use' }])
+const view = playerView(state)
+```
+
+- Call `createGame(seed)` with an unsigned 32-bit integer for a fresh round.
+  Record `RULES_VERSION`, seed and accepted intents as in the JSON fixture.
+- Call `step` for every index from 0 through 47 using the
+  [short beat offsets](../music/timing.mjs). Keep the state untouched through
+  warning and count-in between 15 and 16. Beat 47 resolves before finishing.
+  A repeated beat does nothing. A gap throws so a missed idle beat surfaces.
+- The caller judges tap timing. Pass `[]` for idle, otherwise one intent.
+  Actions are `up`, `right`, `down`, `left`, `use` (take, place, wrap or load)
+  and `unwrap`. Solo takes the first action only. A blocked step still turns.
+- Give graphics and sound only `BOARD`, `playerView(state)` and `events`.
+  Coordinates start at the top left. The view gives `beat`, `phase`, `score`,
+  `elf` (position, facing and held gift or null), `target` (possibly outside),
+  floor `gifts` and `sleigh`. Bare gifts show `toy` (`bear` or `train`).
+  Wrapped gifts expose just a numeric ID, shape and paper (`red` or `blue`).
+  An active sleigh shows `remaining` beats and an `order` only while adjacent.
+- Events use `type` for `phase` (with `phase`), `arrive`, `move`, `blocked`
+  (with `reason`), `pickup`, `place`, `wrap`, `unwrap`, `reject` and `deliver`.
+
+## Next
+
+This first pass starts with two gifts on a five-by-six floor. Continued
+supply, throw previews and checks for recoverable blockages come next.
+The [room strand](../multiplayer/) owns multiple actors, disputed actions and
+reconnection. Compare the state and events from this replay after every beat
+before adding those rules.
