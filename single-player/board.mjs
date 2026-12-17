@@ -123,7 +123,8 @@ export function createBoard(canvas, sprites, stations, poses, { board:BOARD = wo
       // quick turn must never redirect a previous step's interpolation.
       if (['turn','move','blocked'].includes(event.type)) effects.delete('move')
       const instant = ['move','pickup','place','wrap','unwrap','turn'].includes(event.type)
-      effects.set(event.type, { ...event, start: ms - (instant ? 12 : 0), carried })
+      // A teammate's delivery supplies its own parcel and launch position.
+      effects.set(event.type, { carried, ...event, start: ms - (instant ? 12 : 0) })
     }
     const progress = (type, duration) => reduced.matches ? 1 :
       Math.min(1, (ms - (effects.get(type)?.start ?? -Infinity)) / duration)

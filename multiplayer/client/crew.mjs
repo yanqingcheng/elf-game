@@ -9,6 +9,7 @@ export function crew(canvas, sprites, stations, poses) {
   const floor = createBoard(canvas, sprites, stations, poses)
   const ctx = canvas.getContext('2d')
   const motion = new Map()
+  const parcels = new Map()
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   let events = [], view
   function sprite(sheet, i, x, y, size, flip) {
@@ -37,7 +38,9 @@ export function crew(canvas, sprites, stations, poses) {
     for (const e of changes) {
       if (e.type === 'bump') motion.delete(e.seat)
       if (e.type === 'move') continue
-      if (e.seat === undefined || e.seat === view.elf.seat || e.type === 'deliver') {
+      if (e.type === 'deliver' && e.seat !== view.elf.seat) {
+        events.push({ ...e, carried: parcels.get(e.seat) })
+      } else if (e.seat === undefined || e.seat === view.elf.seat) {
         events.push(e.type === 'bump' ? {type:'blocked'} : e)
       }
     }
@@ -45,6 +48,7 @@ export function crew(canvas, sprites, stations, poses) {
   function draw(frame) {
     floor(view, frame, events)
     events = []
+    parcels.clear()
     const now = performance.now()
     for (const elf of view.elves) {
       const self = elf.seat === view.elf.seat
@@ -64,7 +68,11 @@ export function crew(canvas, sprites, stations, poses) {
         const pose = elf.held ? (running ? 6 : 3) : 0
         const size = elf.held && y<125 ? 99 : 140
         sprite(running || elf.held ? poses : sprites, pose+art[elf.facing],x,y+62-size*.47-lift,size,elf.facing==='left')
-        if (elf.held) sprite(sprites,art[elf.held.paper || elf.held.toy],x,Math.max(38,y-85-lift),92)
+        if (elf.held) {
+          const parcel = { art:elf.held.paper || elf.held.toy, x, y:Math.max(38,y-85-lift) }
+          parcels.set(elf.seat, parcel)
+          sprite(sprites,art[parcel.art],parcel.x,parcel.y,92)
+        }
       }
       ctx.beginPath()
       ctx.roundRect(x-76,y+15,self ? 74 : 45,44,18)
