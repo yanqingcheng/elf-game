@@ -6,7 +6,7 @@
 
 ## Collaboration & Git Workflow
 
-We are actively collaborating on this repository (as of 2026-12-17). Keep `origin` up to date and stay out of each other's way:
+Two of us are actively collaborating on this repository today (2026-12-17). Keep `origin` up to date and stay out of each other's way:
 
 - **Commit and push autonomously as you go:** after each small, working unit of change, commit and push to `origin` without waiting to be asked—only hold a commit locally if explicitly asked to (e.g. pending visibility, licence, or review confirmation).
 - **Sync before pushing:** run `git pull --rebase` before pushing so you integrate collaborators' updates cleanly.
