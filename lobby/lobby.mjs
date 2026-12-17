@@ -1,3 +1,4 @@
+import { spectator } from './watch.mjs'
 import { canJoin } from './entrance.mjs'
 import { tips } from './tips.mjs'
 import { liveLobby } from './live.mjs'
@@ -18,6 +19,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 let start = performance.now(), hintUntil = 0, lastMix = -Infinity
 let prompts = []
 let scene, last, lastUpdate, lastReward, current, paused = false
+const watch = live && spectator(window, $, () => scene?.stop())
 let room = live ? liveLobby(window, playing => {
   paused = playing
   if (playing) last = 'admitted'
@@ -247,7 +249,7 @@ function update() {
 function frame(time) {
   if (paused) return requestAnimationFrame(frame)
   update()
-  const busy = $('floor').hidden
+  const busy = $('floor').hidden || watch.active
   if (time - lastMix > 65) {
     band.mix(scene.me.x, scene.me.y, busy)
     lastMix = time
