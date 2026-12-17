@@ -1,6 +1,7 @@
 import { BOARD as workshop, at, directions } from '../shared/warehouse.mjs'
 
 const unit = 160
+export const stepMs = 112
 const center = n => unit * (n + .5)
 const sprite = { down: 0, right: 1, left: 1, up: 2, bear: 3, train: 4, sleigh: 5, red: 6, blue: 7, bell: 8 }
 const extra = { doll:0, piano:1, green:3, gold:4 }
@@ -120,7 +121,7 @@ export function createBoard(canvas, sprites, stations, poses, { board:BOARD = wo
   let previousTime = -Infinity
   let carried
   const effects = new Map()
-  return function draw(view, frame, events = []) {
+  return function draw(view, frame, events = [], pose) {
     const { elf, target, throwZone, gifts, sleigh } = view
     const { ms, period, pulse, lead } = frame
     if (ms < previousTime) {
@@ -248,16 +249,18 @@ export function createBoard(canvas, sprites, stations, poses, { board:BOARD = wo
       ctx.restore()
     }
 
-    const step = progress('move', 112)
+    const step = pose?.step ?? progress('move', stepMs)
     const offset = -unit * (1 - step) ** 2 + bump * 13
-    const x = center(elf.x) + dx * offset, y = center(elf.y) + dy * offset
+    const x = center(elf.x) + dx * offset + (pose?.x ?? 0)
+    const y = center(elf.y) + dy * offset + (pose?.y ?? 0)
     const hop = Math.sin(step * Math.PI)
-    const running = step < .79
+    const running = step < .79 || pose?.reaching
     // Plant the boots at the same height across poses. Tuck under the eaves
     // on the top row so the box never covers the elf's face or leaves the board.
     const tuck = elf.held ? Math.max(0, 1 - (y - 80) / 100) : 0
     const size = 150 - tuck * 41
-    const feet = y + 66 - hop * 15
+    const spriteY = y - hop * 15
+    const feet = spriteY + 66
     const head = feet - size * .89
     shadow(x, y + 62, 51 - hop * 12)
     // Keep the beat in sight even when the player is watching the parcel.
@@ -281,7 +284,7 @@ export function createBoard(canvas, sprites, stations, poses, { board:BOARD = wo
       const gx = x - 5 * dx
       const gy = head - 21 + 11 * tuck
       const scale = 100 - 22 * tuck + Math.sin(turn * Math.PI) * 23
-      carried = { x: tx + (gx - tx) * pickup, y: ty + (gy - ty) * pickup, art: giftArt(elf.held) }
+      carried = { x: tx + (gx - tx) * pickup, y: Math.max(scale / 2, ty + (gy - ty) * pickup), art: giftArt(elf.held) }
       if (pickup === 1) shadow(gx, head + 15, 35)
       giftIcon(carried.art, carried.x, carried.y, scale, false, bump * .3)
       burst(gx, gy, turn)
@@ -295,5 +298,6 @@ export function createBoard(canvas, sprites, stations, poses, { board:BOARD = wo
       giftIcon(giftArt(airborne), gx, Math.max(58, gy - 140 * Math.sin(flight * Math.PI)),
         114, false, Math.PI * 2 * flight)
     }
+    return { x, y:spriteY }
   }
 }

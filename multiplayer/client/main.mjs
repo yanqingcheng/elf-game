@@ -157,7 +157,7 @@ function connect() {
     }
     if (m.type === 'reject' && m.run === playing) {
       errors++
-      draw.confirm(state.view)
+      draw.reject(state.view, m.beat)
       if (!input.reject(m.beat, m.reason, elapsed())) flash('Missed · '+m.reason,true)
     }
     if (m.type === 'error') {
@@ -304,12 +304,13 @@ function showBuffered(action) {
   flash('Next beat · ' + (label || (action === 'throw' ? 'Throw' : 'Unwrap')))
 }
 function submitTap(intent) {
-  draw.predict({seat:me.seat,action:intent.action})
+  draw.predict({seat:me.seat,...intent})
   send('tap',{run:playing,...intent})
   flash('On beat!')
 }
 function tap(action, stamp) {
   if (!playing) return
+  if (stamp > 1e12) stamp -= performance.timeOrigin
   input.press(action, stamp + clock.offset - state.run.zero)
   requestAnimationFrame(() => local.push(Math.round(performance.now()-stamp)))
 }
