@@ -45,12 +45,16 @@ function visibleGift({ id, toy, paper }) {
   return paper ? box : { ...box, toy }
 }
 
+export function visibleElf(elf) {
+  return { ...elf, held: elf.held && visibleGift(elf.held) }
+}
+
 export function playerView(state) {
   const { phase, beat, score, elf, gifts, order } = state
   const distance = Math.abs(elf.x - BOARD.bay.x) + Math.abs(elf.y - BOARD.bay.y)
   return {
     phase, beat, score,
-    elf: { ...elf, held: elf.held && visibleGift(elf.held) },
+    elf: visibleElf(elf),
     target: ahead(elf),
     gifts: gifts.map(gift => ({ x: gift.x, y: gift.y, ...visibleGift(gift) })),
     sleigh: phase === 'shipping' && order
@@ -62,8 +66,8 @@ export function playerView(state) {
 
 const blocked = reason => ({ type: 'blocked', reason })
 
-function use(state, target) {
-  const { elf, gifts, order } = state
+function use(state, elf, target) {
+  const { gifts, order } = state
   const { held } = elf
   const tile = obstruction(state, target)
   if (!held) {
@@ -83,6 +87,7 @@ function use(state, target) {
     }
     state.shipped.push(held)
     elf.held = null
+    if (--order.quantity) return { type: 'load' }
     state.order = null
     state.score++
     return { type: 'deliver' }
@@ -94,8 +99,7 @@ function use(state, target) {
   return { type: 'place' }
 }
 
-function act(state, action) {
-  const { elf } = state
+function act(state, action, elf = state.elf) {
   if (Object.hasOwn(directions, action)) {
     elf.facing = action
     const target = ahead(elf)
@@ -104,7 +108,7 @@ function act(state, action) {
     Object.assign(elf, target)
     return { type: 'move' }
   }
-  if (action === 'use') return use(state, ahead(elf))
+  if (action === 'use') return use(state, elf, ahead(elf))
   if (action === 'unwrap') {
     if (!elf.held?.paper) return blocked('bare')
     elf.held.paper = null
@@ -112,7 +116,7 @@ function act(state, action) {
   }
   if (action === 'throw') {
     if (!elf.held) return blocked('empty')
-    const options = throwZone(state)
+    const options = throwZone(state, elf)
     if (!options.length) return blocked('no-landing')
     const to = { ...choose(state, options) }
     state.gifts.push({ ...elf.held, ...to })
@@ -122,8 +126,12 @@ function act(state, action) {
   throw new RangeError('Unknown action: ' + action)
 }
 
+function soloActions(state, intents) {
+  return intents.length ? [act(state, intents[0].action)] : []
+}
+
 // The caller owns tap timing. Warning and count-in consume no playable beats.
-export function step(previous, beatIndex, intents = []) {
+export function step(previous, beatIndex, intents = [], resolve = soloActions) {
   if (previous.phase === 'finished' || beatIndex <= previous.beat) {
     return { state: previous, events: [] }
   }
@@ -135,7 +143,7 @@ export function step(previous, beatIndex, intents = []) {
     state.phase = 'shipping'
     events.push({ type: 'phase', phase: state.phase }, { type: 'arrive' })
   }
-  if (intents.length) events.push(act(state, intents[0].action))
+  events.push(...resolve(state, intents, act))
   if (state.incoming[0]?.beat <= beatIndex && canLand(state, BOARD.outlet)) {
     const { gift } = state.incoming.shift()
     state.gifts.push({ ...gift, ...BOARD.outlet })

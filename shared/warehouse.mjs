@@ -16,7 +16,7 @@ export function ahead({ x, y, facing }) {
 
 const inside = ({ x, y }) => x >= 0 && y >= 0 && x < BOARD.width && y < BOARD.height
 const index = ({ x, y }) => y * BOARD.width + x
-const cells = Array.from({ length: BOARD.width * BOARD.height }, (_, i) => ({
+export const cells = Array.from({ length: BOARD.width * BOARD.height }, (_, i) => ({
   x: i % BOARD.width, y: Math.floor(i / BOARD.width),
 }))
 const neighbours = cells.map(cell => Object.keys(directions)
@@ -33,10 +33,11 @@ export function obstruction(state, square) {
 // Walk the proposed floor from the elf. Count adjacent objects as reachable,
 // but never walk through one. Empty pockets may close off until a box moves.
 export function canLand(state, target) {
-  if (at(target)(state.elf) || obstruction(state, target)) return false
+  const elves = state.elves ?? [state.elf]
+  if (!elves.length || elves.some(at(target)) || obstruction(state, target)) return false
   const required = [BOARD.bay, ...BOARD.stations, ...state.gifts, target].map(index)
   const solid = new Set([...required, index(BOARD.factory)])
-  const queue = [index(state.elf)]
+  const queue = [index(elves[0])]
   const reached = new Set(queue)
   for (const square of queue) {
     for (const next of neighbours[square]) {
@@ -45,13 +46,14 @@ export function canLand(state, target) {
       if (!solid.has(next)) queue.push(next)
     }
   }
-  return reached.has(index(BOARD.outlet)) && required.every(i => reached.has(i))
+  return reached.has(index(BOARD.outlet)) && required.every(i => reached.has(i)) &&
+    elves.every(elf => reached.has(index(elf)))
 }
 
 // On this compact board use a circle three squares ahead, clipped at its edges.
-export function throwZone(state) {
-  if (!state.elf.held) return []
-  const { x, y, facing } = state.elf
+export function throwZone(state, elf = state.elf) {
+  if (!elf.held) return []
+  const { x, y, facing } = elf
   const [dx, dy] = directions[facing]
   return cells.filter(cell =>
     (cell.x - x - 3 * dx) ** 2 + (cell.y - y - 3 * dy) ** 2 <= 1.5 ** 2 &&
