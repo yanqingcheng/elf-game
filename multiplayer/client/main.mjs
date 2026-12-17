@@ -290,7 +290,10 @@ $('invite').onclick = async () => {
   try { await navigator.clipboard.writeText($('link').value); set('invite','Link copied!') }
   catch { $('link').hidden = false; $('link').select() }
 }
-$('begin').onclick = () => send('start',{tutorial:true})
+$('begin').onclick = () => {
+  $('begin').disabled = true
+  send('start',{tutorial:true})
+}
 $('retry').onclick = () => { ws?.close(); connect() }
 $('quit').onclick = $('back').onclick = $('leave').onclick = leave
 $('again').onclick = () => { show('waiting'); waiting(); send('ready') }
@@ -299,7 +302,8 @@ $('sound').onclick = () => { $('sound').setAttribute('aria-pressed',String(!soun
 $('help').onclick = () => $('guide').showModal()
 document.addEventListener('keydown', e => {
   const action = keys[e.key.toLowerCase()]
-  if (!playing || !action || e.altKey || e.ctrlKey || e.metaKey) return
+  if (!playing || !action || e.altKey || e.ctrlKey || e.metaKey || $('guide').open) return
+  if (e.key === ' ' && e.target.matches('button:focus-visible')) return
   e.preventDefault()
   if (!e.repeat) tap(action,e.timeStamp)
 })
@@ -307,9 +311,16 @@ for (const b of document.querySelectorAll('[data-action]')) {
   b.onpointerdown = e => { if (!e.button) { e.preventDefault(); tap(b.dataset.action,e.timeStamp) } }
   b.onclick = e => { if (!e.detail) tap(b.dataset.action,e.timeStamp) }
 }
-await Promise.all(['sprites','poses','stations'].map(id => $(id).decode()))
-set('start',room ? 'Join room' : 'Create private room')
-$('lodge').disabled = false
-$('lodge').hidden = !!room
-if (room) $('start').className = 'primary'
+try {
+  await Promise.all(['sprites','poses','stations'].map(id => $(id).decode()))
+  set('start',room ? 'Join room' : 'Create private room')
+  $('lodge').disabled = false
+  $('lodge').hidden = !!room
+  if (room) $('start').className = 'primary'
+} catch {
+  $('lodge').hidden = true
+  set('start','Reload to try again')
+  $('start').onclick = () => location.reload()
+  $('start').className = 'primary'
+}
 $('start').disabled = false
