@@ -1,3 +1,4 @@
+import { onRug, entersDoor, drawRug } from './entrance.mjs'
 import { arrivals, clamp, floorPoint, landmarks, moveOnFloor, normalise, position, side, spawn } from './plaza.mjs'
 
 // Each row has a different baseline. Anchor the feet and the centre of the
@@ -103,17 +104,23 @@ export async function lodge(floor, interact) {
       return
     }
     closeMap()
+    if (id === 'door') return door()
     if (id) return go(...landmarks[id], id)
     const rect = floor.getBoundingClientRect()
     const x = cameraX + (event.clientX - rect.left) * canvas.width / rect.width
     const y = cameraY + (event.clientY - rect.top) * canvas.height / rect.height
-    if (y < 510 && Math.abs(x - 1500) < 245) return go(...landmarks.door, 'door')
+    if (y < 510 && Math.abs(x - 1500) < 245 || onRug({x, y})) return door()
     if (x < 550 && y < 920) {
       const spot = y < 720 ? 'tree' : 'presents'
       return go(...landmarks[spot], spot)
     }
     if (x > 2350 && y < 935) return go(...landmarks.shop, 'shop')
     go(x, y)
+  }
+
+  function door() {
+    go(...landmarks.door, 'doorTap')
+    interact('door')
   }
 
   const held = new Map()
@@ -126,7 +133,7 @@ export async function lodge(floor, interact) {
     const key = keyOf(event)
     if (key === 'Escape' && !dismiss.hidden) return closeMap()
     if (!directions.has(key) || event.altKey || event.ctrlKey || event.metaKey ||
-        floor.hidden || document.querySelector('dialog[open]')) return
+        floor.hidden || floor.inert || document.querySelector('dialog[open]')) return
     event.preventDefault()
     if (!dismiss.hidden) {
       const [dx, dy] = directions.get(key)
@@ -299,8 +306,11 @@ export async function lodge(floor, interact) {
     const dt = Math.min(60, ms - previous)
     previous = ms
     steer()
+    const target = me.target
+    const inside = onRug(me)
     const spot = walk(me, dt, 1.04)
-    if (spot) {
+    if (entersDoor(inside, me, target)) interact('door')
+    if (spot && spot !== 'doorTap') {
       if (spot === 'tree') jingled = ms
       if (spot === 'presents') train = ms
       interact(spot)
@@ -310,6 +320,7 @@ export async function lodge(floor, interact) {
     cameraY = Math.round(clamp(me.y - 695, 0, side - 1250))
     ctx.setTransform(1, 0, 0, 1, -cameraX, -cameraY)
     ctx.drawImage(art, 0, 0, side, side)
+    drawRug(ctx, view.state === 'queued')
     shadow(2580, 915, 205)
     icon(1, mouth, 2580, 915, 205)
     ctx.font = '900 64px Nunito, sans-serif'
@@ -360,6 +371,11 @@ export async function lodge(floor, interact) {
 
   return {
     draw, me, sync,
+    stop() {
+      closeMap()
+      held.clear()
+      me.target = null
+    },
     reset() {
       closeMap()
       held.clear()

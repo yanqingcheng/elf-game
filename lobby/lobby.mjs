@@ -1,3 +1,5 @@
+import { canJoin } from './entrance.mjs'
+import { tips } from './tips.mjs'
 import { liveLobby } from './live.mjs'
 import { createRehearsal } from './rehearsal.mjs'
 import { lodge } from './lodge.mjs'
@@ -14,6 +16,7 @@ const looks = [...document.querySelectorAll('[data-look]')]
 const labels = ['Evergreen', 'Sugar Plum', 'Snow Queen']
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 let start = performance.now(), hintUntil = 0, lastMix = -Infinity
+let prompts = []
 let scene, last, lastUpdate, lastReward, current, paused = false
 let room = live ? liveLobby(window, playing => {
   paused = playing
@@ -31,12 +34,15 @@ const now = () => performance.now() - start
 const plural = count => count === 1 ? 'bell' : 'bells'
 
 function hint(message) {
-  $('hint').textContent = message
+  const toast = $('hint')
+  toast.textContent = message
+  if (!reduced.matches) toast.animate([{ opacity: .3, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 200)
   hintUntil = now() + 5200
 }
 
 function openPanel(id, title) {
   for (const section of panel.querySelectorAll('section')) section.hidden = section.id !== id
+  $('details').hidden = id !== 'controls' && id !== 'welcome'
   $('heading').textContent = title
   lastUpdate = null
   update()
@@ -54,7 +60,11 @@ function interact(spot) {
     hint('All aboard the Tinsel Express!')
     band.jingle(72, 76, 79, 76, 84)
   }
-  if (spot === 'door') openPanel('ledger', 'Warehouse')
+  if (spot === 'door' && !panel.open && !paused) {
+    const view = room.view(now())
+    if (canJoin(view)) change('join')
+    else if (view.state === 'queued' && !view.pending) hint('Already in line · Explore while you wait!')
+  }
   if (spot === 'shop') {
     for (const [i, button] of looks.entries()) {
       const current = i === player.outfit
@@ -78,6 +88,7 @@ for (const [i, button] of looks.entries()) {
 }
 
 function change(action) {
+  if (action === 'leave') scene.stop()
   panel.close()
   const ms = now()
   if (!live && action === 'skip') {
@@ -89,6 +100,7 @@ function change(action) {
   update()
 }
 
+$('details').onclick = () => openPanel('ledger', 'Warehouse')
 $('settings').onclick = () => {
   if (scene) openPanel(live ? 'welcome' : 'controls', live ? 'Elf Lodge' : 'Rehearsal')
 }
@@ -113,6 +125,8 @@ $('join').onclick = () => change($('join').dataset.action)
 
 function transition(view) {
   const { state, result } = view
+  prompts = tips(view, matchMedia('(pointer: coarse)').matches)
+  if (last === 'connecting' || !last) hintUntil = 0
   if (state === 'admitted' || state === 'disconnected') {
     panel.close()
     scene.reset()
@@ -136,7 +150,7 @@ function transition(view) {
   }
   if (state === 'queued') {
     band.jingle(74, 79)
-    hint(live ? 'Explore while you wait!' : 'Practice only · No packing in this demo')
+    hint(live ? 'Tap anytime. One action per beat.' : 'Practice only · No packing in this demo')
   }
   if (!earned && (state === 'idle' || state === 'returned') && last === 'queued') hint('You’re out of the queue.')
   if (state === 'idle' && last === 'disconnected') hint('Welcome back! Join when you’re ready.')
@@ -164,6 +178,8 @@ function update() {
   lastUpdate = stamp
   scene.sync(view)
   const seats = live ? 24 : view.capacity * rooms.length
+  $('doorTitle').textContent = queued ? 'In line ✓' : 'Join at door'
+  $('door').setAttribute('aria-label', queued ? 'Walk to the warehouse door, already queued' : 'Join the queue at the warehouse door')
   $('inside').textContent = active == null ? '…' : active + '/' + seats + ' inside'
   $('mode').textContent = demo ? 'Demo priority' : view.crowd ? '100 elf rehearsal' : !live ? 'Local rehearsal' :
     connecting ? 'Connecting…' : away ? 'Offline' : view.online + ' online'
@@ -237,9 +253,8 @@ function frame(time) {
     lastMix = time
   }
   if (!busy) {
-    if (now() >= hintUntil) {
-      $('hint').textContent = matchMedia('(pointer: coarse)').matches ? 'Tap to walk · Map to explore' : 'Click to walk · WASD or arrows'
-      hintUntil = Infinity
+    if (prompts.length && now() >= hintUntil && !panel.open && $('closeMap').hidden) {
+      hint(prompts.shift())
     }
     scene.draw(time, player.outfit, band.mouth(), reduced.matches, room, current)
   }
