@@ -1,0 +1,10 @@
+{
+  "name": "shipmas-coop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server/local.mjs",
+    "test": "node --test test/*.test.mjs ../shared/*.test.mjs"
+  },
+  "dependencies": { "ws": "8.23.3", "ioredis": "6.2.0" }
+}
