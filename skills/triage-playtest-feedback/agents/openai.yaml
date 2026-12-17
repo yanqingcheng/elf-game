@@ -1,0 +1,3 @@
+interface:
+  display_name: "Triage Playtest Feedback"
+  short_description: "Trace playtest remarks to causes and small fixes"

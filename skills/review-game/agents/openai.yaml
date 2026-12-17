@@ -1,0 +1,3 @@
+interface:
+  display_name: "Review Game"
+  short_description: "Review a game build or chapter before human playtesting"
