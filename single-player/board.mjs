@@ -118,7 +118,13 @@ export function createBoard(canvas, sprites, stations, poses, { board:BOARD = wo
       carried = null
     }
     previousTime = ms
-    for (const event of events) effects.set(event.type, { ...event, start: ms, carried })
+    for (const event of events) {
+      // Show displacement on the first painted frame after a tap. A second
+      // quick turn must never redirect a previous step's interpolation.
+      if (['turn','move','blocked'].includes(event.type)) effects.delete('move')
+      const instant = ['move','pickup','place','wrap','unwrap','turn'].includes(event.type)
+      effects.set(event.type, { ...event, start: ms - (instant ? 12 : 0), carried })
+    }
     const progress = (type, duration) => reduced.matches ? 1 :
       Math.min(1, (ms - (effects.get(type)?.start ?? -Infinity)) / duration)
     const light = Math.max(lead, pulse)
@@ -198,7 +204,7 @@ export function createBoard(canvas, sprites, stations, poses, { board:BOARD = wo
       const x = center(gift.x), y = center(gift.y) + 130 * (1 - supply) ** 2
       shadow(x, y + 49, 51)
       const placing = effects.get('place')
-      const t = progress('place', 205)
+      const t = progress('place', 115)
       if (t < 1 && placing.carried && at(target)(gift)) {
         const hand = placing.carried
         giftIcon(giftArt(gift), hand.x + (x - hand.x) * t,
@@ -213,7 +219,7 @@ export function createBoard(canvas, sprites, stations, poses, { board:BOARD = wo
     tile(ctx, tx, ty, 8, reject < 1 ? '#d5163a' : '#ab5d08', 12)
     tile(ctx, tx, ty, 8, light > .5 ? '#fffce5' : '#ffcf29', 6 + 3 * light)
 
-    const step = progress('move', 195)
+    const step = progress('move', 112)
     const offset = -unit * (1 - step) ** 2 + bump * 13
     const x = center(elf.x) + dx * offset, y = center(elf.y) + dy * offset
     const hop = Math.sin(step * Math.PI)
@@ -243,8 +249,8 @@ export function createBoard(canvas, sprites, stations, poses, { board:BOARD = wo
 
     carried = null
     if (elf.held) {
-      const pickup = progress('pickup', 180)
-      const turn = Math.min(progress('wrap', 260), progress('unwrap', 260))
+      const pickup = progress('pickup', 112)
+      const turn = Math.min(progress('wrap', 160), progress('unwrap', 160))
       const gx = x - 5 * dx
       const gy = head - 21 + 11 * tuck
       const scale = 100 - 22 * tuck + Math.sin(turn * Math.PI) * 23

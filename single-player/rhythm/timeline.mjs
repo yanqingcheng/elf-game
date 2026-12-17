@@ -24,6 +24,7 @@ export function openingFor(length) {
 }
 
 export const openingMs = openingFor()
+export const soloTiming = { earlyMs: 130, lateMs: 165, leadMs: 150 }
 
 function phaseAt(ms, { stocking, warning, countIn, shipping }) {
   if (ms < stocking.start) return 'ready'
@@ -34,7 +35,7 @@ function phaseAt(ms, { stocking, warning, countIn, shipping }) {
   return 'finish'
 }
 
-export function frameAt(ms, { length, leadMs = 125, lateMs = 90, usedBeat = -1 } = {}) {
+export function frameAt(ms, { length, leadMs = 125, earlyMs = 90, lateMs = 90, usedBeat = -1 } = {}) {
   const round = schedule(length)
   const { stocking, shipping, warning, stockPeriod, shipPeriod, beats, pulses } = round
   const phase = phaseAt(ms, round)
@@ -53,7 +54,7 @@ export function frameAt(ms, { length, leadMs = 125, lateMs = 90, usedBeat = -1 }
   const pulse = Math.max(0, 1 - age / 180) ** 2
   const lead = until < leadMs ? 1 - until / leadMs : 0
   // Early taps belong to the upcoming beat, before the board has reached it.
-  const tap = judgeAt(ms, { length, lateMs })
+  const tap = judgeAt(ms, { length, earlyMs, lateMs })
   const open = tap.accepted && tap.beat > usedBeat
   let count = null
   if (phase === 'ready' && i >= 0) count = 3 - i
@@ -61,7 +62,7 @@ export function frameAt(ms, { length, leadMs = 125, lateMs = 90, usedBeat = -1 }
   return { ms, phase, count, beat, remaining, closedBeat, period, progress, travel, open, pulse, lead }
 }
 
-export function judgeAt(ms, { length, lateMs = 90 } = {}) {
+export function judgeAt(ms, { length, earlyMs = 90, lateMs = 90 } = {}) {
   const round = schedule(length)
   const { beats } = round
   const phase = phaseAt(ms, round)
@@ -71,6 +72,6 @@ export function judgeAt(ms, { length, lateMs = 90 } = {}) {
   const previous = beats.findLastIndex(at => at <= ms)
   const beat = beats[previous + 1] - ms < ms - beats[previous] ? previous + 1 : previous
   const errorMs = ms - beats[beat]
-  const reason = errorMs < -90 ? 'early' : errorMs > lateMs ? 'late' : 'hit'
+  const reason = errorMs < -earlyMs ? 'early' : errorMs > lateMs ? 'late' : 'hit'
   return { accepted: reason === 'hit', reason, beat, errorMs }
 }

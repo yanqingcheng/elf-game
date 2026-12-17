@@ -1,13 +1,15 @@
 import { createRhythm } from './rhythm/index.mjs'
+import { soloTiming } from './rhythm/timeline.mjs'
 import { createBoard } from './board.mjs'
 import { createRound } from './round.mjs'
 import { controls, describe, mission, paperName } from './guidance.mjs'
 import * as full from '../shared/full.mjs'
 
 const $ = id => document.getElementById(id)
-const rhythm = createRhythm()
-const keys = { ArrowLeft:'left', ArrowRight:'right', ArrowDown:'down', ArrowUp:'up', ' ':'use', f:'throw', u:'unwrap' }
-const misses = { early:'Too early', late:'Too late', used:'One tap per beat' }
+const rhythm = createRhythm(soloTiming)
+rhythm.prepare()
+const keys = { ArrowLeft:'left', ArrowRight:'right', ArrowDown:'down', ArrowUp:'up', a:'left', d:'right', s:'down', w:'up', ' ':'use', f:'throw', u:'unwrap' }
+const misses = { early:'Early · wait for gold', late:'Late · try the next beat', used:'One tap per beat' }
 const phases = { ready:'Get ready', stocking:'Stocking', warning:'Hold tight', countIn:'Get ready', shipping:'Shipping' }
 const params = new URLSearchParams(location.search)
 const best = { short:0, full:0 }
@@ -43,8 +45,8 @@ function tap(action, stamp) {
   $('lights').dataset.flash = hit.accepted ? 'hit' : 'miss'
   $('lights').querySelector('b').textContent = hit.accepted ? '✓' : '✕'
   $('feedback').classList.toggle('miss', failed)
-  until = performance.now() + (failed || reply.type === 'deliver' ? 1350 : 850)
-  flashUntil = performance.now() + 215
+  until = performance.now() + (!hit.accepted ? 325 : failed || reply.type === 'deliver' ? 900 : 410)
+  flashUntil = performance.now() + 115
 }
 
 function update(view) {
@@ -109,7 +111,7 @@ function tick() {
   $('lights').style.setProperty('--travel', frame.travel)
   $('game').classList.toggle('open', frame.open)
   const now = performance.now()
-  if (now >= flashUntil && $('lights').dataset.flash) {
+  if ((frame.open || now >= flashUntil) && $('lights').dataset.flash) {
     delete $('lights').dataset.flash
     $('lights').querySelector('b').textContent = '✦'
   }
