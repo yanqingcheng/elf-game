@@ -1,18 +1,30 @@
 # Art for The Night Before Shipmas
 
 The built-in ImageGen tool made these original illustrations. The game uses
-WebP copies with the same framing. Both atlases are 1254 px square. The
+WebP copies with the same framing. All three atlases are 1254 px square. The
 board renderer draws individual cells. Keep the two parcels
 the same shape and use only the paper to choose between them.
 
 | Asset | Reading order |
 | --- | --- |
 | [Sprites](sprites.webp) | Elf front, right and back. Bear, train and sleigh. Red stripes, blue dots and bell. |
+| [Poses](poses.webp) | Front, right and back for each row. Running, carrying and running with a gift. |
 | [Stations](stations.webp) | Red and blue paper. Conveyor and sleigh bay. |
 
 The interface uses [Nunito](fonts/nunito.woff2) under the [SIL Open Font License](fonts/OFL.txt).
 
 ## ImageGen prompts
+
+### poses.webp
+
+Reference image [sprites.webp](sprites.webp).
+
+Use case: precise-object-edit. The provided picture is this game's own Christmas sprite sheet. Using only its first row as the exact elf model reference, draw nine new animated action poses of this one elf, to make a matching action sprite sheet on a transparent background. Preserve the exact face, ears, cap and bell, boots, clothing and satchel, outline and palette. A strictly regular 3 by 3 grid of nine independent fully visible full-body elf sprites, evenly spaced at the same scale in nine invisible square cells on a square canvas. No grid lines. Each has its feet at the same baseline in its own cell, with a gap between feet and next cell. Short chibi proportions as in source, identical scale and head size across sheet.
+COLUMNS are the exact three facing directions from the reference: left column facing DOWN toward camera (front view), middle column facing RIGHT (pure profile), right column facing UP away from camera (back view).
+TOP ROW: The elf in mid-stride, running, one knee up, legs spread, arms swinging, lively and excited. FRONT then RIGHT-PROFILE then BACK.
+MIDDLE ROW: The elf standing still holding both yellow mittened hands raised up at the sides of the head, palms up supporting an INVISIBLE heavy parcel balanced on the hat, feet firmly planted. FRONT then RIGHT-PROFILE then BACK.
+BOTTOM ROW: The elf running, legs apart, one boot lifted high, hands still raised on either side of the head, as if carrying a weight overhead. FRONT then RIGHT-PROFILE then BACK.
+NO objects in hands on any elf, NO parcels or gifts, no toys, no items other than the elf's usual clothing. No ground, shadows, text, or background details. Zero overlap. Transparent background required.
 
 ### sprites.webp
 

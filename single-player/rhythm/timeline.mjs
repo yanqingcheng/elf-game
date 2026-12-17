@@ -21,7 +21,7 @@ function phaseAt(ms) {
   return 'finish'
 }
 
-export function frameAt(ms, { leadMs = 125, lateMs = 90 } = {}) {
+export function frameAt(ms, { leadMs = 125, lateMs = 90, usedBeat = -1 } = {}) {
   const phase = phaseAt(ms)
   const period = ms < warning ? stockPeriod : shipPeriod
   const beat = beats.findLastIndex(at => at <= ms)
@@ -30,12 +30,18 @@ export function frameAt(ms, { leadMs = 125, lateMs = 90 } = {}) {
   const age = i < 0 ? Infinity : ms - pulses[i]
   const until = (pulses[i + 1] ?? Infinity) - ms
   const progress = age < period ? age / period : 0
+  // Hold contact for late taps. Aim for an actual pulse, so a rest never
+  // winds up to a phantom beat at the end of a movement.
+  const travel = age <= lateMs ? 1 : Math.max(0, 1 - until / Math.max(1, period - lateMs))
   const pulse = Math.max(0, 1 - age / 180) ** 2
   const lead = until < leadMs ? 1 - until / leadMs : 0
+  // Early taps belong to the upcoming beat, before the board has reached it.
+  const tap = judgeAt(ms, { lateMs })
+  const open = tap.accepted && tap.beat > usedBeat
   let count = null
   if (phase === 'ready' && i >= 0) count = 3 - i
   if (phase === 'countIn') count = Math.ceil((shipping.start - ms) / period)
-  return { ms, phase, count, beat, closedBeat, period, progress, pulse, lead }
+  return { ms, phase, count, beat, closedBeat, period, progress, travel, open, pulse, lead }
 }
 
 export function judgeAt(ms, { lateMs = 90 } = {}) {

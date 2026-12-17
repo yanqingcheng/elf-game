@@ -58,15 +58,16 @@ function floor(canvas) {
   return ice
 }
 
-export function createBoard(canvas, sprites, stations) {
+export function createBoard(canvas, sprites, stations, poses) {
   const ctx = canvas.getContext('2d')
   const ice = floor(canvas)
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   function icon(sheet, index, x, y, size, flip = false, rotation = 0) {
-    const columns = sheet === sprites ? 3 : 2
+    const columns = sheet === stations ? 2 : 3
     const cell = sheet.naturalWidth / columns
     ctx.save()
     ctx.translate(x, y)
-    ctx.rotate(rotation)
+    if (!reduced.matches) ctx.rotate(rotation)
     if (flip) ctx.scale(-1, 1)
     ctx.drawImage(sheet, index % columns * cell, Math.floor(index / columns) * cell,
       cell, cell, -size / 2, -size / 2, size, size)
@@ -79,7 +80,7 @@ export function createBoard(canvas, sprites, stations) {
     ctx.fill()
   }
   function burst(x, y, progress) {
-    if (progress >= 1) return
+    if (progress >= 1 || reduced.matches) return
     for (let i = 0; i < 12; i++) {
       const angle = i * Math.PI / 6
       const r = 45 + 100 * progress
@@ -105,20 +106,23 @@ export function createBoard(canvas, sprites, stations) {
     }
     previousTime = ms
     for (const event of events) effects.set(event.type, { ...event, start: ms, carried })
-    const progress = (type, duration) => Math.min(1, (ms - (effects.get(type)?.start ?? -Infinity)) / duration)
+    const progress = (type, duration) => reduced.matches ? 1 :
+      Math.min(1, (ms - (effects.get(type)?.start ?? -Infinity)) / duration)
     const light = Math.max(lead, pulse)
     ctx.drawImage(ice, 0, 0)
     const [dx, dy] = directions[elf.facing]
 
-    if (throwZone.length) {
+    // Outline only legal landings. A sleigh inside the footprint cannot catch a throw.
+    for (const point of throwZone) {
+      const x = center(point.x), y = center(point.y)
       ctx.save()
-      ctx.setLineDash([12, 9])
+      ctx.setLineDash([11, 8])
       ctx.beginPath()
-      ctx.arc(center(elf.x + 3 * dx), center(elf.y + 3 * dy), unit * 1.5, 0, Math.PI * 2)
-      ctx.fillStyle = '#00adba20'
+      ctx.arc(x, y, 49, 0, Math.PI * 2)
+      ctx.fillStyle = '#07969138'
       ctx.fill()
-      ctx.lineWidth = 5
-      ctx.strokeStyle = '#08899bb0'
+      ctx.lineWidth = 6
+      ctx.strokeStyle = '#076c80'
       ctx.stroke()
       ctx.restore()
     }
@@ -131,7 +135,7 @@ export function createBoard(canvas, sprites, stations) {
       if (point === BOARD.factory) {
         icon(stations, 2, x, y, 174)
         // Light the chevrons on the conveyor in sequence, toward the outlet.
-        const i = Math.floor(frame.progress * 3)
+        const i = reduced.matches ? 1 : Math.floor(frame.progress * 3)
         ctx.beginPath()
         ctx.moveTo(x - 18 + i * 4, y + 31 - i * 20)
         ctx.lineTo(x, y + 21 - i * 20)
@@ -142,20 +146,20 @@ export function createBoard(canvas, sprites, stations) {
       } else if (point === BOARD.bay) {
         const delivery = effects.get('deliver')
         const load = progress('deliver', 175)
-        const departure = delivery ? Math.min(1, Math.max(0, (ms - delivery.start - 175) / 440)) : 1
+        const departure = delivery && !reduced.matches ? Math.min(1, Math.max(0, (ms - delivery.start - 175) / 440)) : 1
         tile(ctx, x, y, 15, '#19466a')
         icon(stations, 3, x, y, 164)
         if (sleigh || departure < 1) {
           const arrival = progress('arrive', 300)
           const lift = sleigh ? (1 - arrival) ** 2 : departure ** 2
-          icon(sprites, sprite.sleigh, x + lift * 110, y + 20 - lift * 195 - pulse * 6, 150)
+          icon(sprites, sprite.sleigh, x + lift * 110, y + 20 - lift * 195, 150)
         }
         if (load < 1 && delivery.carried) {
           const parcel = delivery.carried
           icon(sprites, parcel.art, parcel.x + (x - parcel.x) * load,
             parcel.y + (y - parcel.y) * load, 102 - 58 * load)
         }
-        if (view.score && departure > .4) icon(sprites, sprite.bell, x, y + 18, 89, false, pulse * .25)
+        if (view.score && !sleigh && departure > .4) icon(sprites, sprite.bell, x, y + 18, 89, false, pulse * .25)
         if (load === 1) burst(x, y, departure)
       } else {
         icon(stations, point.paper === 'red' ? 0 : 1, x, y - 5, 165)
@@ -173,8 +177,15 @@ export function createBoard(canvas, sprites, stations) {
       const supply = at(BOARD.outlet)(gift) ? progress('supply', 225) : 1
       const x = center(gift.x), y = center(gift.y) + 130 * (1 - supply) ** 2
       shadow(x, y + 49, 51)
-      const drop = at(target)(gift) ? Math.sin(progress('place', 205) * Math.PI) : 0
-      icon(sprites, giftArt(gift), x, y - drop * 24, 128)
+      const placing = effects.get('place')
+      const t = progress('place', 205)
+      if (t < 1 && placing.carried && at(target)(gift)) {
+        const hand = placing.carried
+        icon(sprites, giftArt(gift), hand.x + (x - hand.x) * t,
+          hand.y + (y - hand.y) * t - 28 * Math.sin(t * Math.PI), 100 + t * 28)
+      } else {
+        icon(sprites, giftArt(gift), x, y, 128)
+      }
     }
 
     const reject = Math.min(progress('blocked', 180), progress('reject', 270))
@@ -182,23 +193,31 @@ export function createBoard(canvas, sprites, stations) {
     tile(ctx, tx, ty, 8, reject < 1 ? '#d5163a' : '#ab5d08', 12)
     tile(ctx, tx, ty, 8, light > .5 ? '#fffce5' : '#ffcf29', 6 + 3 * light)
 
-    const step = progress('move', 170)
+    const step = progress('move', 195)
     const offset = -unit * (1 - step) ** 2 + bump * 13
     const x = center(elf.x) + dx * offset, y = center(elf.y) + dy * offset
     const hop = Math.sin(step * Math.PI)
-    const lift = hop * 24 + pulse * 7
-    shadow(x, y + 59, 56 - hop * 15)
-    icon(sprites, sprite[elf.facing], x, y - lift, 156, elf.facing === 'left', hop * .13)
+    const running = step < .79
+    const pose = elf.held ? (running ? 6 : 3) : 0
+    const sheet = running || elf.held ? poses : sprites
+    // Plant the boots at the same height across poses. Tuck under the eaves
+    // on the top row so the box never covers the elf's face or leaves the board.
+    const tuck = elf.held ? Math.max(0, 1 - (y - 80) / 100) : 0
+    const size = 150 - tuck * 41
+    const feet = y + 66 - hop * 15
+    const head = feet - size * .89
+    shadow(x, y + 62, 51 - hop * 12)
+    icon(sheet, pose + sprite[elf.facing], x, feet - size * .45, size, elf.facing === 'left')
 
     carried = null
     if (elf.held) {
       const pickup = progress('pickup', 180)
       const turn = Math.min(progress('wrap', 260), progress('unwrap', 260))
-      const side = elf.x === 0 ? 1 : elf.x === BOARD.width - 1 ? -1 : -dx || 1
-      const gx = x + (elf.facing === 'up' || elf.y === 0 ? side * 65 : 0)
-      const gy = Math.max(50, y - lift - 99)
-      const scale = 102 + Math.sin(turn * Math.PI) * 27
+      const gx = x - 5 * dx
+      const gy = head - 21 + 11 * tuck
+      const scale = 100 - 22 * tuck + Math.sin(turn * Math.PI) * 23
       carried = { x: tx + (gx - tx) * pickup, y: ty + (gy - ty) * pickup, art: giftArt(elf.held) }
+      if (pickup === 1) shadow(gx, head + 15, 35)
       icon(sprites, carried.art, carried.x, carried.y, scale, false, bump * .3)
       burst(gx, gy, turn)
     }

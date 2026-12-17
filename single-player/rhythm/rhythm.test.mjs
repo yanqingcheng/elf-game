@@ -9,6 +9,11 @@ test('only the 48 playable contacts accept taps, including the edges of each win
     const first = beat === 0 || beat === 16
     assert.equal(frameAt(at).beat, beat)
     assert.equal(frameAt(at).pulse, 1)
+    assert.equal(frameAt(at - 91).open, false)
+    assert.equal(frameAt(at - 90).open, !first)
+    assert.equal(frameAt(at).open, true)
+    assert.equal(frameAt(at + 90).open, true)
+    assert.equal(frameAt(at + 91).open, false)
     assert.equal(frameAt(at + 90).closedBeat, beat - 1)
     assert.equal(frameAt(at + 91).closedBeat, beat)
     assert.equal(judgeAt(at - 91).reason, first ? 'frozen' : 'early')
@@ -19,6 +24,7 @@ test('only the 48 playable contacts accept taps, including the edges of each win
   }
   assert.equal(frameAt(23999).lead, 0)
   assert.equal(frameAt(24000).phase, 'finish')
+  assert.equal(frameAt(24000).open, false)
   assert.equal(frameAt(24000).closedBeat, 47)
   assert.equal(judgeAt(24000).reason, 'frozen')
 })
@@ -28,6 +34,7 @@ test('count in at each tempo and keep the whole break frozen', () => {
     const frame = frameAt(at)
     assert.equal(frame.count, count)
     assert.equal(frame.pulse, 1)
+    assert.equal(frame.open, false)
     assert.equal(frame.period, at < 0 ? 500 : 400)
     assert.equal(frame.beat, at < 0 ? -1 : 15)
   }
@@ -36,6 +43,7 @@ test('count in at each tempo and keep the whole break frozen', () => {
   assert.equal(frameAt(11200).phase, 'shipping')
   for (let ms = 8000; ms < 11200; ms++) {
     assert.equal(judgeAt(ms).reason, 'frozen')
+    assert.equal(frameAt(ms).open, false)
     assert.equal(frameAt(ms).closedBeat, 15)
   }
 })
@@ -49,6 +57,25 @@ test('the 125 ms approach brightens before taps open, independently of the late 
   assert.equal(judgeAt(625).reason, 'late')
   assert.equal(judgeAt(625, { lateMs: 125 }).reason, 'hit')
   assert.equal(frameAt(625, { lateMs: 125 }).closedBeat, 0)
+  assert.equal(frameAt(625, { lateMs: 125 }).open, true)
+  assert.equal(frameAt(626, { lateMs: 125 }).open, false)
+})
+
+test('lights meet on the audible beat and stay together through the late edge', () => {
+  for (const [at, period] of [[0, 500], [11200, 400]]) {
+    for (const lateMs of [90, 125]) {
+      const travel = ms => frameAt(at + ms, { lateMs }).travel
+      assert.equal(travel(0), 1)
+      assert.equal(travel(lateMs), 1)
+      assert.ok(travel(lateMs + 1) < .01)
+      assert.equal(travel((period + lateMs) / 2), .5)
+      assert.ok(travel(period - 1) > .99 && travel(period - 1) < 1)
+      assert.equal(travel(period), 1)
+    }
+  }
+  // No extra contact on the way into the warning or the final score.
+  assert.equal(frameAt(7999).travel, 0)
+  assert.equal(frameAt(23999).travel, 0)
 })
 
 test('estimate audible output using timestamps or latency, never both', () => {
@@ -58,6 +85,23 @@ test('estimate audible output using timestamps or latency, never both', () => {
   assert.equal(audibleMs(context, 5000), 8625)
   context.getOutputTimestamp = () => ({ contextTime: 8.5, performanceTime: 4960 })
   assert.equal(audibleMs(context, 5000), 8540)
+})
+
+test('an early tap closes its own window without interrupting the approach', async t => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const rhythm = createRhythm()
+  await rhythm.start()
+  now = 1500 + 410
+  assert.equal(rhythm.frame().open, true)
+  assert.equal(rhythm.judge(now).accepted, true)
+  assert.equal(rhythm.frame().open, false)
+  now = 1500 + 500
+  assert.equal(rhythm.frame().travel, 1)
+  assert.equal(rhythm.frame().open, false)
+  now = 1500 + 910
+  assert.equal(rhythm.frame().open, true)
+  assert.equal(rhythm.judge(now).accepted, true)
 })
 
 test('silence still supports delayed DOM input, one action per beat, skips and clean replay', async t => {

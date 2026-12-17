@@ -84,7 +84,8 @@ function tick() {
   $('count').hidden = !cue
   $('count').textContent = cue || ''
   $('game').style.setProperty('--pulse', Math.max(frame.lead, frame.pulse))
-  $('game').style.setProperty('--travel', frame.progress)
+  $('game').style.setProperty('--travel', frame.travel)
+  $('game').classList.toggle('open', frame.open)
   if (performance.now() >= until) $('feedback').textContent = 'Tap as the lights meet'
   if (events.length || tick.last !== visible) update(view, frame)
   tick.last = visible
@@ -103,7 +104,7 @@ async function start() {
   const game = createGame(seed && /^\d{1,9}$/.test(seed) ? Number(seed) : crypto.getRandomValues(new Uint32Array(1))[0])
   events = []
   until = 0
-  draw = createBoard($('floor'), $('sprites'), $('stations'))
+  draw = createBoard($('floor'), $('sprites'), $('stations'), $('poses'))
   draw(playerView(game), rhythm.frame())
   await rhythm.start()
   if (current !== run) return
@@ -138,7 +139,7 @@ document.addEventListener('keydown', event => {
   event.preventDefault()
   if (!event.repeat) tap(action, event.timeStamp)
 })
-Promise.all([$('sprites').decode(), $('stations').decode()]).then(() => {
+Promise.all([$('sprites').decode(), $('stations').decode(), $('poses').decode()]).then(() => {
   $('start').textContent = '▶  Play solo'
   $('start').disabled = false
 }).catch(() => { $('start').textContent = 'Reload to try again' })

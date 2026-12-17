@@ -85,7 +85,7 @@ export function createRhythm({ leadMs = 125, lateMs = 90, delayMs = 0 } = {}) {
   }
 
   function frame() {
-    const current = frameAt(time(performance.now()), timing)
+    const current = frameAt(time(performance.now()), { ...timing, usedBeat: used })
     closed = current.closedBeat
     return current
   }
