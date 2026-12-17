@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import * as full from '../shared/full.mjs'
+import { controls, mission } from './guidance.mjs'
 import { createRound, createExample } from './round.mjs'
-import { frameAt } from './rhythm/timeline.mjs'
+import { frameAt, soloTiming } from './rhythm/timeline.mjs'
 
 test('the example earns both bells through normal actions even across dropped frames', () => {
   for (const interval of [16, 733, 24000]) {
@@ -54,4 +57,34 @@ test('the last order stays visible until the final tap closes', () => {
   assert.equal(round.frame(frameAt(23690)).view.sleigh.order.toy, 'bear')
   round.act(47, 'use')
   assert.equal(round.frame(frameAt(24000)).view.score, 1)
+})
+
+test('Level 2 previews each landing once and accepts a tenth load at the last late edge', () => {
+  const { seed, intents } = JSON.parse(readFileSync(new URL('../shared/full.json', import.meta.url)))
+  const actions = new Map(intents.map(({ beat, action }) => [beat, action]))
+  const round = createRound(seed, full)
+  const frame = ms => round.frame(frameAt(ms, { ...soloTiming, length: 'full' }))
+  const bays = []
+  for (let beat = 0; beat < 320; beat++) {
+    const ms = beat < 96 ? beat * 500 : 51200 + (beat - 96) * 400
+    const { view, events } = frame(ms)
+    for (const event of events) {
+      if (event.type === 'arrive') bays.push(event.bay.x)
+    }
+    if (beat === 100) {
+      assert.equal(view.sleigh.order, null)
+      assert.match(mission(view, full), /right arch/i)
+      assert.equal(controls(view, full).use, 'Empty')
+    }
+    const action = actions.get(beat)
+    if (!action) continue
+    const late = frame(ms + soloTiming.lateMs)
+    assert.equal(late.events.length, 0)
+    if (action === 'use' && controls(late.view, full).use === 'Load') {
+      assert.ok(late.view.sleigh.order)
+      assert.equal(round.act(beat, action).type, 'deliver')
+    } else round.act(beat, action)
+  }
+  assert.deepEqual(bays, [1, 5, 1, 5, 1, 5, 1, 5, 1, 5])
+  assert.equal(frame(140800).view.score, 10)
 })

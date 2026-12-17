@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame, playerView, step } from '../shared/rules.mjs'
+import { giftMix } from '../music/player.mjs'
 import { controls, response, mission } from './guidance.mjs'
 
 function play(seed = 1) {
@@ -38,6 +39,34 @@ test('a wrapped gift leads to the arch, and the belt explains where toys come fr
   for (const a of ['left', 'use', 'up', 'up', 'left']) press(a)
   assert.match(mission(press('use').view), /arch/i)
   assert.match(mission(press('up').view), /wait/i)
+})
+
+test('the tutorial teaches the bet, then stops giving stocking instructions during the break', () => {
+  const press = play()
+  assert.match(mission(press('use').view), /up.*roll/i)
+  press('up')
+  assert.match(mission(press('up').view), /turn.*roll/i)
+  assert.match(mission(press('left').view), /guess/i)
+  press('use')
+  const { view } = press('up')
+  assert.match(mission(view), /wait/i)
+  for (const phase of ['warning', 'countIn']) {
+    assert.match(mission(view, undefined, phase), /faster/i)
+    assert.doesNotMatch(mission(view, undefined, phase), /stock|wrap|wait here/i)
+  }
+})
+
+test('the same paper masks both the tutorial hint and the sound of different toys', () => {
+  function cues(seed) {
+    const press = play(seed)
+    const bare = press('use').view.elf.held.toy
+    for (const a of ['up', 'up', 'left', 'use']) press(a)
+    const { view, hint } = press('up')
+    return { bare, publicCues: [view.elf.held, hint, mission(view), giftMix(view.elf, view.gifts)] }
+  }
+  const first = cues(1), second = cues(7)
+  assert.notEqual(first.bare, second.bare)
+  assert.deepEqual(first.publicCues, second.publicCues)
 })
 
 test('empty bay, arrival, refusal and successful load give different cues', () => {

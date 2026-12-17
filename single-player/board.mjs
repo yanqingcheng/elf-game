@@ -219,6 +219,24 @@ export function createBoard(canvas, sprites, stations, poses, { board:BOARD = wo
     tile(ctx, tx, ty, 8, reject < 1 ? '#d5163a' : '#ab5d08', 12)
     tile(ctx, tx, ty, 8, light > .5 ? '#fffce5' : '#ffcf29', 6 + 3 * light)
 
+    // Mark the refused load at the bay, even with motion turned off.
+    const refusal = effects.get('reject')
+    if (refusal && ms - refusal.start < 350 && bays.some(at(target))) {
+      ctx.save()
+      ctx.translate(tx + 46, ty - 45)
+      ctx.beginPath()
+      ctx.arc(0, 0, 30, 0, Math.PI * 2)
+      ctx.fillStyle = '#9f1331'
+      ctx.fill()
+      ctx.lineWidth = 5
+      ctx.strokeStyle = ctx.fillStyle = '#fff9db'
+      ctx.stroke()
+      ctx.textAlign = 'center'
+      ctx.font = '1000 51px Nunito, sans-serif'
+      ctx.fillText('!', 0, 18)
+      ctx.restore()
+    }
+
     const step = progress('move', 112)
     const offset = -unit * (1 - step) ** 2 + bump * 13
     const x = center(elf.x) + dx * offset, y = center(elf.y) + dy * offset

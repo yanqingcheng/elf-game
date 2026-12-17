@@ -50,8 +50,9 @@ export function response(view, action, events, layout) {
   return { type, text: messages[type] }
 }
 
-export function mission(view, layout = warehouse) {
+export function mission(view, layout = warehouse, phase = view.phase) {
   const { BOARD } = layout
+  if (phase === 'warning' || phase === 'countIn') return 'Three knocks, then a faster beat'
   if (view.incomingSleigh) return 'Another sleigh is coming!'
   if (view.sleigh?.bay) return 'Read the order at the ' + (at(BOARD.bay)(view.sleigh.bay) ? 'left' : 'right') + ' arch'
   if (view.sleigh) return 'Stand by the sleigh to see its order'
@@ -60,6 +61,17 @@ export function mission(view, layout = warehouse) {
   if (at(view.target)(BOARD.factory)) return 'New toys come off the belt'
   if ((BOARD.bays ?? [BOARD.bay]).some(at(view.target))) return 'Wait here or stock another toy'
   if (held?.paper) return BOARD.bays ? 'Stock gifts near the two arches' : 'Carry the gift to the top arch'
-  if (held) return BOARD.stations.some(at(view.target)) ? 'Wrap now or wait for the order' : 'Face a paper roll to wrap'
+  if (held) {
+    if (BOARD.stations.some(at(view.target))) return 'Guess the paper or wait for the order'
+    const { x, y } = view.elf
+    if (BOARD === warehouse.BOARD && x === BOARD.bay.x) {
+      const row = BOARD.stations[0].y
+      if (y === row) return 'Turn left or right to face a roll'
+      if (y > row && !view.gifts.some(g => g.x === x && g.y >= row && g.y < y)) {
+        return 'Go up between the paper rolls'
+      }
+    }
+    return 'Face a paper roll to wrap'
+  }
   return controls(view, layout).available ? 'Tap Take on a gold pulse' : 'Face a toy with the arrows'
 }

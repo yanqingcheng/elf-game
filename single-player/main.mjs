@@ -15,7 +15,7 @@ const misses = { early:'Early · wait for gold', late:'Late · try the next beat
 const phases = { ready:'Get ready', stocking:'Stocking', warning:'Hold tight', countIn:'Get ready', shipping:'Shipping' }
 const params = new URLSearchParams(location.search)
 const best = { short:0, full:0 }
-let round, draw, animation, lastView, muted = false, run = 0, level = 'short'
+let round, draw, animation, lastView, lastPhase, muted = false, run = 0, level = 'short'
 let until = 0, flashUntil = 0
 let watching = false, litButton, practice, ticket
 try {
@@ -59,7 +59,7 @@ function tap(action, stamp) {
   flashUntil = performance.now() + 115
 }
 
-function update(view) {
+function update(view, phase = view.phase) {
   const { elf, sleigh, score } = view
   // Pin a ticket only after the elf has actually seen it. Clear on departure.
   if (!sleigh || sleigh.order) ticket = sleigh?.order
@@ -68,7 +68,8 @@ function update(view) {
   const hint = controls(view, layout)
   setText('score', score)
   $('score').setAttribute('aria-label', score === 1 ? '1 bell' : score + ' bells')
-  setText('hint', order || practice ? '' : mission(view, layout))
+  setText('hint', order || practice ? '' : mission(view, layout, phase))
+  $('game').classList.toggle('frozen', !practice && phase !== 'stocking' && phase !== 'shipping')
   $('ticket').hidden = !order
   setText('city', order?.destination || '')
   setText('quantity', order ? order.quantity + ' ' + order.toy : '')
@@ -153,10 +154,13 @@ function tick() {
     litButton = null
     $('feedback').classList.remove('miss')
     setText('feedback', watching ? 'Watch the highlighted buttons' : !remaining ? 'Wait for the downbeat' :
-      view.score && !view.sleigh && !view.incomingSleigh ? 'Enjoy the finale!' : 'Tap when the ring turns gold')
+      view.score && !view.sleigh && !view.incomingSleigh ? 'Enjoy the finale!' :
+      level === 'short' && frame.phase === 'stocking' && view.throwZone.length ? 'Throw lands in a dotted circle' :
+      'Tap when the ring turns gold')
   }
-  if (lastView !== view) update(view)
+  if (lastView !== view || lastPhase !== frame.phase) update(view, frame.phase)
   lastView = view
+  lastPhase = frame.phase
   draw(view, frame, events)
   animation = requestAnimationFrame(tick)
 }
@@ -184,7 +188,7 @@ function setup(demo, learning, length = 'short') {
   $('feedback').classList.remove('miss')
   setText('phase', 'Tuning up…')
   setText('remaining', '')
-  setText('feedback', 'Get ready for three bells')
+  setText('feedback', 'Listen for three knocks')
   $('game').classList.remove('open')
   $('count').hidden = true
   draw = createBoard($('floor'), $('sprites'), $('stations'), $('poses'),
@@ -218,7 +222,7 @@ async function start(length = 'short', demo = false, repeatExample = false) {
   const game = demo ? createExample() : createRound(seed, level === 'full' ? full : undefined)
   const frame = rhythm.frame()
   const { view } = game.frame(frame)
-  update(view)
+  update(view, frame.phase)
   draw(view, frame)
   await rhythm.start(level)
   if (current !== run) return

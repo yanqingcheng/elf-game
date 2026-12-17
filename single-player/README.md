@@ -4,7 +4,6 @@ Choose **Practice · no timer** to learn one shipment at your own pace. Follow t
 
 Solo accepts one action from 130 ms early through 165 ms late. The ring turns gold while a tap can register. Steps and pickups animate over 112 ms. WASD also moves the elf. After you see a ticket it stays visible until the sleigh leaves.
 
-
 Wrap a toy before the sleigh tells you what it wants. A fast delivery earns
 another order if there's time to fill it. Both levels work offline after loading.
 
@@ -74,10 +73,11 @@ your session best stays and the count restarts. See the
   beats after walking, turning, picking up, changing paper and loading.
   The search avoids walking through the conveyor outlet, which can refill.
   It can skip a trip for which a shorter route exists.
-- The order appears only one orthogonal square from the bay. The next ticket
+- The order first appears one orthogonal square from the bay and stays until departure. The next ticket
   uses different paper. Wrapped toys share one silhouette and sound by paper.
 - Timing misses clear after 325 ms, blocked actions after 900 ms or until
-  the next action. Turning toward a gift, bench or arch confirms what you face.
+  the next action. A red cross means a timing miss or a repeated beat. An on-time
+  refused load shows a check on the beat and an exclamation mark at the arch.
 
 **Checked in Chromium** with touch emulation and keyboard, including an offline
 three-bell tutorial followed by a ten-bell full shift on the real audio clock,
@@ -86,5 +86,6 @@ and compact portrait and landscape layouts. The fresh-player runs used a
 paused clock between actions and no sound.
 
 **Still open** on a real phone are speaker sync, tap feel at 150 bpm and
-one-thumb reach. The full workshop fits on one screen. A scrolling warehouse,
+one-thumb reach. Player controls for timing offset and extra beat cues are still to come.
+The full workshop fits on one screen. A scrolling warehouse,
 minimap and simultaneous active bays are outside this version.
