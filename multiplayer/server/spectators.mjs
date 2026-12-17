@@ -6,7 +6,7 @@ export function spectatorFrame(room) {
   const { beat, phase, score, elves, gifts, order, bay } = room.game
   return {
     type: 'spectator', length: room.run.length === 'full' ? 'full' : 'short',
-    phase: beat < 0 ? 'ready' : phase, beat, bells: score,
+    phase: beat < 0 ? 'ready' : phase, beat, bells: score + (room.run.banked ?? 0),
     elves: elves.map(({ x, y, facing, held }) => ({ x, y, facing, held: art(held) })),
     gifts: gifts.map(gift => ({ x: gift.x, y: gift.y, art: art(gift) })),
     sleigh: phase === 'shipping' && order ? { x: bay?.x ?? 2, y: bay?.y ?? 0 } : null,
@@ -19,7 +19,7 @@ const waiting = { type: 'spectator', phase: 'waiting' }
 // read Redis on behalf of a spectator or synchronously fan out inside a beat.
 export function spectators(send) {
   const viewers = new Set()
-  let source, lastBeat, lastSeen, timer, current = waiting
+  let source, lastRun, lastBeat, lastSeen, timer, current = waiting
   const delayed = []
 
   function flush() {
@@ -56,7 +56,7 @@ export function spectators(send) {
 
   function observe(room, update) {
     if (!viewers.size || room.audience !== true || !room.run || !room.game) return
-    if (source && room.run.id !== source) return
+    if (source && room.id !== source) return
     const now = Date.now()
     if (update.closed) {
       if (!source) return
@@ -64,8 +64,9 @@ export function spectators(send) {
       delayed.push({ due: now + 1000, frame: waiting })
       return
     }
-    if (source && room.game.beat <= lastBeat) return
-    source = room.run.id
+    if (source && room.run.id === lastRun && room.game.beat <= lastBeat) return
+    source = room.id
+    lastRun = room.run.id
     lastBeat = room.game.beat
     lastSeen = now
     delayed.push({ due: now + 1000, frame: spectatorFrame(room) })

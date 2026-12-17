@@ -42,7 +42,7 @@ test('one delayed feed follows a public run and stops on admission, exit, or clo
   assert.deepEqual(sent, [[a,'waiting',undefined]])
   feed.observe(room, {})
   feed.observe(room, { intent:{} })
-  feed.observe({ ...room, run:{id:'other'}, game:{...room.game,beat:7} }, {})
+  feed.observe({ ...room, id:'other-room', run:{id:'other'}, game:{...room.game,beat:7} }, {})
   feed.watch(b, true)
   t.mock.timers.tick(999)
   assert.equal(sent.length,2)
@@ -55,6 +55,13 @@ test('one delayed feed follows a public run and stops on admission, exit, or clo
   t.mock.timers.tick(1000)
   assert.equal(sent.length, 5)
   assert.deepEqual(sent.at(-1), [b,'stocking',7])
+  room.run = {id:'second',length:'full',banked:3}
+  room.game.beat = -1
+  room.game.score = 0
+  feed.observe(room, {})
+  t.mock.timers.tick(1000)
+  assert.deepEqual(sent.at(-1), [b,'ready',-1])
+  assert.equal(spectatorFrame(room).bells, 3)
   feed.observe(room, {closed:true})
   t.mock.timers.tick(1000)
   assert.equal(sent.at(-1)[1], 'waiting')
