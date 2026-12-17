@@ -42,6 +42,37 @@ function listen(t) {
   return () => sources.filter(source => !source.stopped)
 }
 
+test('co-op prepares the tutorial off the input thread and reuses it on reconnect', async t => {
+  const active = listen(t)
+  const original = globalThis.Worker
+  let worker
+  globalThis.Worker = class {
+    constructor() { worker = this }
+    terminate() { this.terminated = true }
+  }
+  t.after(() => {
+    if (original) globalThis.Worker = original
+    else delete globalThis.Worker
+  })
+  const sound = soundtrack()
+  assert.ok(worker, 'render before the player taps Join')
+  const first = sound.unlock()
+  const again = sound.unlock()
+  const stereo = [new Float32Array(48), new Float32Array(48)]
+  worker.onmessage({ data:{ prepared:{ layers:{ backing:stereo, chimes:stereo, brass:stereo }, time:-1.5 } } })
+  await Promise.all([first, again])
+  assert.ok(worker.terminated)
+  sound.start(-2500)
+  assert.equal(active().length, 3)
+  const clip = active()[0].buffer
+  assert.ok(clip.duration < .01, 'use the supplied samples instead of rendering again')
+  sound.stop()
+  await sound.unlock()
+  sound.start(-2500)
+  assert.equal(active()[0].buffer, clip)
+  sound.stop()
+})
+
 test('the room clock drives the opening, full score, late rejoin and tutorial replay', async t => {
   const active = listen(t)
   const sound = soundtrack()

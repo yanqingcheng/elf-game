@@ -1,9 +1,10 @@
 import { createMusic } from '../../music/player.mjs'
-import { audibleMs } from '../../single-player/rhythm/index.mjs'
+import { audibleMs, warmScore } from '../../single-player/rhythm/index.mjs'
 import { openingFor } from '../../single-player/rhythm/timeline.mjs'
 
 export function soundtrack() {
   const tracks = new Map()
+  let warming = warmScore()
   let ctx, music, output, lastMix, muted = false
   function bell(notes = [880,1320]) {
     if (!output || ctx.state !== 'running') return
@@ -20,16 +21,23 @@ export function soundtrack() {
   }
   async function unlock() {
     try {
-      ctx ??= new AudioContext({ latencyHint:'interactive' })
+      const Audio = globalThis.AudioContext ?? globalThis.webkitAudioContext
+      ctx ??= new Audio({ latencyHint:'interactive' })
       if (ctx.state !== 'running') await ctx.resume()
       if (!output) {
         const destination = ctx.createGain()
         destination.gain.value = muted ? 0 : 1
-        tracks.set('short', createMusic(ctx, { destination }))
         destination.connect(ctx.destination)
         output = destination
       }
       bell()
+      // Ring immediately on the gesture. A reconnect during warmup shares
+      // the same worker and must not allocate a second set of buffers.
+      if (warming) {
+        const pcm = await warming
+        if (!tracks.has('short')) tracks.set('short', createMusic(ctx, { destination:output, prepared:pcm?.prepared }))
+        warming = null
+      }
     } catch { /* The visual clock remains playable with sound unavailable. */ }
   }
   function stop() {

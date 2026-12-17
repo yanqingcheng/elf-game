@@ -40,7 +40,7 @@ if (typeof DedicatedWorkerGlobalScope !== 'undefined' && self.location.href === 
   self.postMessage({ prepared, bell }, channels.map(channel => channel.buffer))
 }
 
-function warmScore() {
+export function warmScore() {
   return new Promise(resolve => {
     const worker = new Worker(import.meta.url, { type: 'module' })
     const finish = data => {
