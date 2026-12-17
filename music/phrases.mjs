@@ -1,6 +1,7 @@
-// Rebar Tchaikovsky's 2/4 as four elf steps, two per written quarter.
-// Each cell lasts half a step, "-" ties, "." rests. Harmony changes every two steps.
+// Each row is a 2/4 bar, written in sixteenths. "-" ties, "." rests.
+// The elf gets two steps per quarter in Sugar Plum, one in Trepak.
 export const plum = {
+  stepsPerQuarter: 2,
   tune: [
     '. . G5 E5 G5 - F#5 -',
     'D#5 - E5 - D5 D5 D5 -',
@@ -11,6 +12,7 @@ export const plum = {
   bass: 'E2 E2 B1 E2 A1 A1 E2 E2',
 }
 export const trepak = {
+  stepsPerQuarter: 1,
   tune: [
     'G5 - G5 F#5 G5 - G5 .',
     'E5 - D5 - C5 - E5 -',

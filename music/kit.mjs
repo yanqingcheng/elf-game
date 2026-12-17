@@ -1,15 +1,10 @@
 // The same little sampler feeds Web Audio and the file bounce. Make each key group
 // once, including the transient. Transposing a strike also changes its decay.
-export const rate = 32000
-const tau = 2 * Math.PI
-const wave = new Float32Array(16384)
-for (let i = 0; i < wave.length; i++) wave[i] = Math.sin(tau * i / wave.length)
-const sin = turns => wave[(turns * 16384) & 16383]
-const fall = (t, seconds) => Math.exp(-t / seconds)
-const rise = (t, seconds) => 1 - fall(t, seconds)
-const hz = key => 440 * 2 ** ((key - 69) / 12)
+import { rate, sin, fall, rise, hz } from './wave.mjs'
+import { orchestra } from './orchestra.mjs'
+export { rate }
 
-// Band-limited saw tables. Several detuned bows share one table per register.
+// Band-limited PWM for the little arcade voice.
 const saws = new Map()
 function saw(frequency) {
   const partials = Math.min(32, Math.floor(7800 / frequency))
@@ -26,6 +21,7 @@ function saw(frequency) {
 }
 
 const voices = {
+  ...orchestra,
   // An inharmonic steel bar on a wooden resonator. The hammer disappears
   // almost instantly, leaving the unusually pure, quite soft pitch behind.
   celesta: {
@@ -56,42 +52,6 @@ const voices = {
       const buzz = sin(2 * p + .26 * sin(p) * fall(t, .046))
       return rise(t, .002) * fall(t, .48) * Math.tanh(
         1.06 * sin(p) + .54 * buzz + .32 * sin(3 * p) + .17 * sin(5.008 * p) * fall(t, .12))
-    },
-  },
-  // Blown reed with a little square-wave edge. Let the vibrato start late.
-  reed: {
-    length: 1.7, release: .046,
-    tone: f => (t, n) => {
-      const p = f * t + f * .00015 * sin(5.6 * t) * rise(t, .14) - .035 * rise(t, .01)
-      return rise(t, .005) * (.62 + .38 * fall(t, .089)) *
-        (.75 * sin(p) + .26 * sin(3 * p) + .12 * sin(5 * p)
-          + .15 * sin(2 * p) * fall(t, .18) + .08 * n * fall(t, .018))
-    },
-  },
-  brass: {
-    length: 1.65, release: .075,
-    tone: f => {
-      const tooth = saw(f)
-      return t => {
-        const p = f * (t - .00032 * rise(t, .02) + .00009 * sin(t * 4.8) * rise(t, .16))
-        const rasp = tooth(p * 1.004) + tooth(p * .996 + .02)
-        return rise(t, .009) * (.68 + .32 * fall(t, .17)) *
-          (.45 * sin(p) + .25 * sin(p * 2) + (.19 + .17 * fall(t, .12)) * rasp)
-      }
-    },
-  },
-  strings: {
-    length: 2.4, release: .14,
-    tone: f => {
-      const tooth = saw(f)
-      return (t, n) => {
-        const p = f * t
-        const vibrato = f * .00016 * sin(5.25 * t) * rise(t, .085)
-        return rise(t, .017) * (.81 + .19 * fall(t, .08)) * (
-          .32 * tooth(p + vibrato) + .3 * tooth(.993 * p + .4)
-          + .28 * tooth(1.005 * p - .13 - vibrato) + .27 * tooth(.998 * p + .17)
-          + .24 * sin(p + vibrato) + n * .04 * fall(t, .056))
-      }
     },
   },
   chip: {
@@ -145,10 +105,6 @@ const voices = {
       }
     },
   },
-  wash: {
-    length: 1.4,
-    tone: () => (t, n, high) => (.45 * n + .5 * high) * fall(t, .25),
-  },
   rush: {
     length: 1.1,
     tone: () => {
@@ -162,22 +118,29 @@ const voices = {
 }
 
 const bank = new Map()
-export function sample(name, key) {
+export function sample(name, key, gate) {
   const voice = voices[name]
   const base = Math.round(key / 4) * 4
+  const speed = 2 ** ((key - base) / 12)
   const id = name + base
   if (!bank.has(id)) {
     const pcm = new Float32Array(Math.ceil(voice.length * rate))
-    const tone = voice.tone(hz(base))
-    let seed = 7149 + base, last = 0
-    for (let i = 0; i < pcm.length; i++) {
-      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
-      const noise = seed / 2147483648 - 1
-      const end = Math.min(1, (pcm.length - i - 1) / (rate * .02))
-      pcm[i] = tone(i / rate, noise, (noise - last) * .7) * end
-      last = noise
-    }
-    bank.set(id, pcm)
+    bank.set(id, { pcm, tone: voice.tone(hz(base)), seed: 7149 + base, last: 0, frames: 0 })
   }
-  return { pcm: bank.get(id), speed: 2 ** ((key - base) / 12), release: voice.release }
+  // Only synthesise as much of a sustain as this note needs. A later, longer
+  // bow continues the same oscillator and noise stream from where it stopped.
+  const group = bank.get(id)
+  const { pcm } = group
+  const frames = voice.release
+    ? Math.min(pcm.length, Math.ceil((gate + voice.release) * speed * rate) + 3)
+    : pcm.length
+  for (let i = group.frames; i < frames; i++) {
+    group.seed = (Math.imul(1664525, group.seed) + 1013904223) >>> 0
+    const noise = group.seed / 2147483648 - 1
+    const end = Math.min(1, (pcm.length - i - 1) / (rate * .02))
+    pcm[i] = group.tone(i / rate, noise, (noise - group.last) * .7) * end
+    group.last = noise
+  }
+  group.frames = Math.max(group.frames, frames)
+  return { pcm, speed, release: voice.release }
 }

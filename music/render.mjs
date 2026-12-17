@@ -16,10 +16,10 @@ function room() {
       y += .57 * (b[i % b.length] - y)
       z += .57 * (c[i % c.length] - z)
       w += .57 * (d[i % d.length] - w)
-      a[i % a.length] = input + .34 * (x + y + z + w)
-      b[i % b.length] = input + .34 * (x - y + z - w)
-      c[i % c.length] = input + .34 * (x + y - z - w)
-      d[i % d.length] = -input + .34 * (x - y - z + w)
+      a[i % a.length] = input + .398 * (x + y + z + w)
+      b[i % b.length] = input + .398 * (x - y + z - w)
+      c[i % c.length] = input + .398 * (x + y - z - w)
+      d[i % d.length] = -input + .398 * (x - y - z + w)
       left[n] = l + x + z - w
       right[n] = r + y - z - w
     }
@@ -27,7 +27,7 @@ function room() {
 }
 
 function strike(e, start, left, right) {
-  const { pcm, speed, release } = sample(e.voice, e.key)
+  const { pcm, speed, release } = sample(e.voice, e.key, e.gate)
   const offset = Math.round(e.time * rate) - start
   const gate = release ? Math.round(e.gate * rate) : pcm.length
   const fade = release ? release * rate : 1
@@ -64,7 +64,7 @@ export function renderer(piece, from = 0) {
         if (e.time > cursor / rate) break
         if (e.time + 3 > start / rate) strike(e, start, left, right)
       }
-      reverb(left, right, id === 'backing' ? .052 : .104)
+      reverb(left, right, id === 'backing' ? .068 : .158)
       const gain = .51
       for (let i = 0; i < size; i++) {
         const fade = Math.min(1, (total - start - i) / (rate * .09))
