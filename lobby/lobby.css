@@ -37,21 +37,15 @@ footer{flex-direction:column;gap:9px;width:100%;border-radius:22px;background:li
 .primary{width:100%;border-radius:40px;background:linear-gradient(#28b967,#008347 55%,#006739);font-size:clamp(20px,2.9dvh,26px);font-weight:1000;line-height:1.2;padding:.35em .6em .42em;text-shadow:0 2px 2px #00442b;border:3px solid #ffe485;box-shadow:inset 0 3px #adffbc88,0 4px #8b441f,0 6px #341621}
 .primary:active,.round:active{translate:0 2px}
 .primary.leave{background:linear-gradient(#bd4643,#841734);text-shadow:0 2px #610e25}
-.levels{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
-.levels button{border-radius:15px;border:2px solid #85c0da;background:#0e325b;padding:5px 0;line-height:1.15}
-.levels small{display:block;color:#ade7ff;font-size:13px;margin-top:2px;font-variant-numeric:tabular-nums}
-.levels [aria-pressed=true]{background:linear-gradient(#fff2af,#ffbd46);color:#582714;border-color:#fff2b2}
-.levels [aria-pressed=true]::before{content:'✓ ';font-weight:1000}
-.levels [aria-pressed=true] small{color:#552513}
-.levels button:enabled:hover{border-color:white}
-#ledgerLevels{margin-bottom:12px}
+#roundPlan{font-size:clamp(12px,3.6vw,15px);line-height:1.3;color:#ade7ff}
+#roundPlan strong{display:block;color:#ffe190;font-size:1.1em;font-weight:1000}
 @media (max-width:539px),(orientation:portrait),(min-height:666px){
-  main:has(#levels:not([hidden])) .room{width:100%;max-height:max(210px,100dvh - 316px)}
+  main:has(#roundPlan:not([hidden])) .room{width:100%;max-height:max(210px,100dvh - 308px)}
 }
 @media (max-height:720px) and (orientation:portrait){
-  main:has(#levels:not([hidden])) .room{max-height:max(210px,100dvh - 270px)}
+  main:has(#roundPlan:not([hidden])) .room{max-height:max(210px,100dvh - 264px)}
 }
-@media (max-width:360px),(max-height:380px){.levels small{font-size:12px}}
+@media (max-height:665px) and (orientation:landscape){#roundPlan{font-size:12px}}
 dialog,.sheet{width:min(90vw,390px);border-radius:26px;background:linear-gradient(#174770,#091c42);border:3px solid #ffd479;color:#fff9e2;padding:22px;box-shadow:0 8px 25px #01152eb0}
 dialog::backdrop{background:#070c2e99}
 dialog form{position:absolute;top:10px;right:10px}

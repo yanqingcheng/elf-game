@@ -20,72 +20,24 @@ function embed() {
   return { sent, messages, pauses, room, send, snapshot, tick: at => { ms = at; return room.view(at) } }
 }
 
-test('choosing a level keeps both lines visible and joins only on request', () => {
-  const { room, messages, send, snapshot, tick } = embed()
-  const plaza = { ...snapshot, queues: { short: 73, full: 2 } }
-  send(plaza)
-  assert.equal(tick(0).length, 'short')
-  assert.deepEqual(tick(0).queues, { short: 73, full: 2 })
-  room.choose('full')
-  send({ ...plaza, length: 'short' })
-  assert.equal(tick(5).length, 'full')
-  assert.equal(messages.length, 1)
-  room.act('join')
-  assert.deepEqual(messages.at(-1), { type: 'queue', length: 'full' })
-  room.choose('short')
-  assert.equal(tick(50).length, 'full')
-  send({ ...plaza, position: 3, total: 3, length: 'full', queues: { short: 73, full: 3 } })
-  room.choose('short')
-  room.act('join')
-  assert.equal(messages.length, 2)
-  assert.equal(tick(60).length, 'full')
-  assert.equal(tick(60).total, 3)
-  assert.equal(tick(60).turnAt, 8050)
-  room.act('leave')
-  assert.deepEqual(messages.at(-1), { type: 'unqueue' })
-  send(plaza)
-  room.choose('short')
-  room.act('join')
-  assert.deepEqual(messages.at(-1), { type: 'queue', length: 'short' })
-})
-
-test('finishing a tutorial suggests Level 2 once, even at zero bells, and lets you replay', () => {
-  const { room, messages, send, snapshot, tick } = embed()
-  const plaza = { ...snapshot, queues: { short: 74, full: 1 } }
-  const result = { round: 'demo', length: 'short', bells: 0 }
-  send({ type: 'playing' })
-  send({ ...plaza, result })
-  assert.deepEqual(tick(0).result, result)
-  assert.equal(tick(0).length, 'full')
-  room.choose('short')
-  send({ ...plaza, result })
-  assert.equal(tick(100).length, 'short')
-  assert.deepEqual(messages, [{ type: 'lodge-ready' }])
-  room.act('join')
-  assert.deepEqual(messages.at(-1), { type: 'queue', length: 'short' })
-  send({ ...plaza, position: 1, total: 1, length: 'full' })
-  assert.equal(tick(120).length, 'full', 'the confirmed line comes from the parent')
-})
-
-test('a full shift result offers another full shift without requeueing', () => {
-  const { messages, send, snapshot, tick } = embed()
-  const result = { round: 'night', length: 'full', bells: 4 }
-  send({ ...snapshot, queues: { short: 75, full: 0 }, result })
-  assert.deepEqual(tick(0).result, result)
-  assert.equal(tick(0).length, 'full')
-  assert.deepEqual(messages, [{ type: 'lodge-ready' }])
-})
-
-test('a single-line lodge never offers or joins a full shift', () => {
-  const { room, messages, send, snapshot, tick } = embed()
-  send({ ...snapshot, queues: { short: 75, full: 0 } })
-  room.choose('full')
+test('one queue request covers both levels and returns a single team result', () => {
+  const { room, messages, pauses, send, snapshot, tick } = embed()
   send(snapshot)
-  room.choose('full')
-  assert.ok(!tick(10).queues)
-  assert.equal(tick(10).length, 'short')
   room.act('join')
-  assert.deepEqual(messages.at(-1), { type: 'queue', length: 'short' })
+  send({ ...snapshot, position: 1 })
+  room.act('join')
+  send({ type: 'playing' })
+  assert.ok(tick(24000).playing)
+  room.act('join')
+  assert.ok(tick(160000).playing)
+  const result = { round: 'night', bells: 8 }
+  send({ ...snapshot, result })
+  send({ ...snapshot, result })
+  assert.deepEqual(tick(170000).result, result)
+  assert.deepEqual(pauses, [true, false])
+  assert.deepEqual(messages, [{ type: 'lodge-ready' }, { type: 'queue' }])
+  room.act('join')
+  assert.deepEqual(messages.slice(2), [{ type: 'queue' }])
 })
 
 test('100 online with 24 active and a 76th queued visitor. Only the parent can grant a turn', () => {

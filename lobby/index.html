@@ -50,9 +50,9 @@
         <div><strong id="status" role="status"></strong><span id="clock"></span></div>
         <div class="score"><i class="bell"></i><b id="total" aria-label="Bells earned">0</b></div>
       </div>
-      <div id="levels" class="levels" role="group" aria-label="Choose a shift" hidden>
-        <button data-length="short">Tutorial<small>24s · <span></span> in line</small></button>
-        <button data-length="full">Level 2<small>2m 21s · <span></span> in line</small></button>
+      <div id="roundPlan" hidden>
+        <strong>24s tutorial → 2m 21s full shift</strong>
+        Same crew · One score · About 3 min
       </div>
       <button class="primary" id="queue" disabled>Loading…</button>
     </footer>
@@ -84,7 +84,8 @@
       <button id="disconnect" class="choice">Simulate disconnect</button>
     </section>
     <section id="welcome" hidden>
-      <p>Join the queue for a warehouse shift. You can explore or change outfits while you wait. Your turn starts automatically.</p>
+      <p>Join the queue once. Your round starts automatically when at least two elves are in line and a room opens.</p>
+      <p>Your crew goes straight from a 24-second tutorial into the full shift (2m 21s). You earn one team score across both levels.</p>
       <p>Tap to walk, use WASD or the arrows, or pick a spot on the map. Ring the tree bell, start the toy train or visit Mrs Claus.</p>
       <p id="population"></p>
     </section>

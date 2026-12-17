@@ -38,25 +38,21 @@ after their own turn. Only simulated visitors keep cycling.
 ## Co-op integration
 
 The co-op page embeds `/lobby/index.html?live=1` on the same origin. It owns
-the socket, matchmaking, room capacity, admission and results. The iframe
-accepts messages only from its parent on that origin.
+the socket, matchmaking, room capacity, admission and results. At least two
+elves must join the line to start a live shift. The iframe accepts messages
+only from its parent on that origin.
 
-Pick **Tutorial** (24s) or **Level 2** (2m 21s), then tap **Join tutorial**
-or **Join full shift**. A shift starts automatically once at least two elves
-are in the same line and a room opens. Both lines show how many elves are
-waiting. Leave the queue to switch. After a tutorial the lodge selects
-Level 2, even at zero bells. Join it or choose the tutorial again.
+**Join queue** signs you up for one round of about three minutes. It starts
+automatically when a room opens. The same crew plays the 24-second tutorial
+and goes straight into the 2m 21s full shift. The lodge shows one team score
+after both levels. Choose **Queue again** to play another round.
 
 - The iframe sends `lodge-ready`, `queue`, `unqueue`, `reconnect`, and changed
   `walk` poses at most once per 340 ms. Poses carry normalized `x`, `y`
-  and cosmetic `look` from 0 to 2. Only `queue` carries the selected
-  `length` (`short` or `full`).
+  and cosmetic `look` from 0 to 2.
 - A parent `lodge` snapshot supplies `online`, `active`, `total` in line,
   one-based `position` (0 for idle), `waitMs`, `self`, and an `elves` array
-  of visitor IDs and optional poses. `queues` gives both counts as
-  `{ short, full }`. When queued, `length` identifies the player's line and
-  `total`, `position` and `waitMs` refer to it. Without `queues` the lodge
-  offers only the tutorial. An optional `result` has `round`, `length` and
+  of visitor IDs and optional poses. An optional `result` has `round` and
   `bells`. The player sees one square, with only nearby sprites drawn in
   detail. Waiting and moving are independent.
 - `playing` suspends the lodge and audio until a new snapshot arrives.

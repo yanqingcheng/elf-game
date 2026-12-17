@@ -26,15 +26,6 @@ let room = live ? liveLobby(window, playing => {
 if (live) {
   $('settings').setAttribute('aria-label', 'About the lodge')
   $('mode').textContent = 'Connecting…'
-  const picker = $('levels').cloneNode(true)
-  picker.id = 'ledgerLevels'
-  $('join').before(picker)
-  for (const button of document.querySelectorAll('[data-length]')) {
-    button.onclick = () => {
-      room.choose(button.dataset.length)
-      update()
-    }
-  }
 }
 const now = () => performance.now() - start
 const plural = count => count === 1 ? 'bell' : 'bells'
@@ -157,31 +148,18 @@ function duration(ms) {
   return n < 60 ? n + 's' : Math.floor(n / 60) + 'm ' + n % 60 + 's'
 }
 
-function showLevels({ queues, length, position, pending }) {
-  for (const picker of [$('levels'), $('ledgerLevels')]) {
-    picker.hidden = !queues
-    if (!queues) continue
-    for (const button of picker.children) {
-      const value = button.dataset.length
-      button.disabled = Boolean(position || pending)
-      button.setAttribute('aria-pressed', String(value === length))
-      button.querySelector('span').textContent = queues[value]
-    }
-  }
-}
-
 function update() {
   const ms = now()
   const view = room.view(ms)
   current = view
-  const { state, demo, rooms, nextStart, result, pending, queues, length } = view
+  const { state, demo, rooms, nextStart, result, pending } = view
   const playing = state === 'admitted', away = state === 'disconnected', queued = state === 'queued'
   const connecting = state === 'connecting'
   if (state !== last) transition(view)
   const seconds = at => duration(at - ms)
   const total = live ? view.total : view.queue.length
   const active = live ? view.active : rooms.reduce((n, r) => n + r.roster.length, 0)
-  const stamp = [state, view.round, view.position, view.revision, demo, pending, total, seconds(nextStart), length].join('-')
+  const stamp = [state, view.round, view.position, view.revision, demo, pending, total, seconds(nextStart)].join('-')
   if (stamp === lastUpdate) return
   lastUpdate = stamp
   scene.sync(view)
@@ -198,36 +176,32 @@ function update() {
   const when = at => at > ms ? 'in ' + seconds(at) : 'soon'
   const eta = when(view.turnAt)
   const waiting = live && total < 2
-  const startText = queues && !queued ? 'Auto-starts with 2+ elves' :
-    waiting ? queued ? 'Waiting for one more elf' : 'Two elves start a shift' :
+  const startText = waiting ? queued ? 'Waiting for one more elf' : 'Auto-starts with 2+ elves' :
     queued ? 'Your turn ' + eta + (view.turnAt !== nextStart ? ' · Next ' + when(nextStart) : '') :
     (live ? 'Next shift ' : 'Simulated shift ') + when(nextStart)
-  const welcome = !queues ? 'Welcome back!' : result?.length === 'short' ? 'Tutorial complete!' : 'Shift complete!'
+  const outcome = live && result ? result.bells + ' team ' + plural(result.bells) : 'Welcome back!'
   $('status').textContent = playing ? 'Packing gifts…' : connecting ? 'Finding the warehouse…' :
-    away ? 'Offline' : queued ? position : result ? welcome : queues ? 'Choose a shift' : line
+    away ? 'Offline' : queued ? position : result ? outcome : line
   $('clock').textContent = playing ? 'Back in ' + seconds(view.endsAt) : connecting || away ? '' : startText
-  const joinText = queues ? length === 'full' ? 'Join full shift' : 'Join tutorial' :
-    !live ? 'Join simulated queue' : result ? 'Queue again' : 'Join queue'
   for (const button of [$('queue'), $('join')]) {
     button.disabled = Boolean(pending)
     button.classList.toggle('leave', queued)
     button.dataset.action = playing ? 'skip' : away ? 'reconnect' : queued ? 'leave' : 'join'
     button.textContent = pending === 'join' ? 'Joining…' : pending === 'leave' ? 'Leaving…' :
       connecting ? 'Connecting…' : playing ? 'Skip to result' : away ? 'Reconnect' :
-      queued ? 'Leave queue' : joinText
+      queued ? 'Leave queue' : !live ? 'Join simulated queue' : result ? 'Queue again' : 'Join queue'
   }
 
   $('place').hidden = !queued
   $('place').textContent = queued ? position + ' · ' + (waiting ? 'Waiting for a partner' : view.turnAt > ms ? seconds(view.turnAt) : 'Starting soon') : ''
   if (live) {
-    showLevels(view)
-    const waitingCount = queues ? queues.short + queues.full : total ?? 0
-    const crowd = (active ?? 0) + ' packing · ' + waitingCount + ' in line'
+    $('roundPlan').hidden = connecting || away
+    const crowd = (active ?? 0) + ' packing · ' + (total ?? 0) + ' in line'
     $('population').textContent = crowd
     $('workers').textContent = crowd
-    $('line-title').textContent = queued ? position : 'Warehouse shifts'
-    $('line').textContent = queued ? startText : queues ? 'Two elves in the same line start a shift automatically.' :
-      'Join the queue to play. Explore until it’s your turn.'
+    $('line-title').textContent = queued ? position : 'One round · About 3 min'
+    $('line').textContent = queued ? startText :
+      'Your crew plays a 24s tutorial, then a 2m 21s full shift. Both levels count toward one score.'
     return
   }
   if (!$('controls').hidden) {
