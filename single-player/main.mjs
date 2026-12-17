@@ -67,9 +67,9 @@ function update(view) {
 function finish(score) {
   best = Math.max(best, score)
   try { sessionStorage.setItem(bestKey, best) } catch {}
-  setText('result', score > 1 ? 'Both sleighs away!' : score ? 'Shipmas saved!' : 'The sleigh flew off!')
+  setText('result', ['The sleigh flew off!', 'Shipmas saved!', 'Two sleighs away!', 'All three away!'][score])
   setText('tally', score + (score === 1 ? ' bell' : ' bells') + '  ·  Best ' + best)
-  setText('tip', score > 1 ? 'Two stops in one song!' : score ? 'Ship early to catch a second sleigh.' : 'Stand by the sleigh to see its order.')
+  setText('tip', score === 3 ? 'London · Oslo · Paris' : score ? 'Ship early to catch the next sleigh.' : 'Stand by the sleigh to see its order.')
   round = null
   screen('finish')
   $('again').focus({ preventScroll:true })

@@ -1,5 +1,5 @@
 {
-  "version": "2-dispatch-1",
+  "version": "2-dispatch-2",
   "seed": 1,
   "intents": [
     { "beat": 0, "action": "use" },
@@ -19,6 +19,14 @@
     { "beat": 30, "action": "left" },
     { "beat": 31, "action": "up" },
     { "beat": 32, "action": "up" },
-    { "beat": 33, "action": "use" }
+    { "beat": 33, "action": "use" },
+    { "beat": 38, "action": "down" },
+    { "beat": 39, "action": "down" },
+    { "beat": 40, "action": "use" },
+    { "beat": 41, "action": "up" },
+    { "beat": 42, "action": "left" },
+    { "beat": 43, "action": "use" },
+    { "beat": 44, "action": "up" },
+    { "beat": 45, "action": "use" }
   ]
 }

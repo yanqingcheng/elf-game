@@ -17,19 +17,33 @@ function replay(intents = run.intents) {
   })
 }
 
-test('two deliveries earn two bells on the same short clock', () => {
+test('three deliveries earn three bells on the same short clock', () => {
   const trace = replay()
   assert.deepEqual(replay(), trace)
   const beats = type => trace.filter(r => r.events.some(e => e.type === type)).map(r => r.state.beat)
-  assert.deepEqual(beats('arrive'), [16, 22])
-  assert.deepEqual(beats('deliver'), [20, 33])
-  assert.deepEqual(trace[47].state.shipped.map(g => g.id), [1, 2])
+  assert.deepEqual(beats('arrive'), [16, 22, 35])
+  assert.deepEqual(beats('deliver'), [20, 33, 45])
+  assert.deepEqual(trace[47].state.shipped.map(g => g.id), [1, 2, 3])
   const view = beat => playerView(trace[beat].state)
   assert.equal(view(20).score, 1)
-  assert.equal(view(47).score, 2)
+  assert.equal(view(33).score, 2)
+  assert.equal(view(47).score, 3)
   assert.equal(view(47).phase, 'finished')
-  assert.equal(view(33).incomingSleigh, false)
+  assert.equal(view(33).incomingSleigh, true)
+  assert.doesNotMatch(JSON.stringify(view(34)), /Paris/)
+  assert.deepEqual(view(35).sleigh.order, { destination:'Paris', quantity:1, toy:'bear', paper:'red' })
+  assert.equal(view(38).sleigh.order, null)
+  assert.equal(view(45).incomingSleigh, false)
   assert.equal(playerView(createGame(run.seed)).score, 0)
+})
+
+test('two deliveries still count if the last request goes unfilled or cannot fit', () => {
+  for (const beat of [33, 36, 47]) {
+    const trace = replay([...run.intents.filter(i => i.beat < 33), { beat, action: 'use' }])
+    assert.equal(trace[beat].state.score, 2)
+    assert.equal(playerView(trace[beat].state).incomingSleigh, beat === 33)
+    assert.equal(trace[47].state.score, 2)
+  }
 })
 
 test('the gap announces only an arrival, and walking away hides the second request', () => {

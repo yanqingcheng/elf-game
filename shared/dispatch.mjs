@@ -3,12 +3,13 @@ import { roundTiming } from '../music/timing.mjs'
 import { BOARD, ahead, at, directions, obstruction } from './warehouse.mjs'
 
 export { BOARD }
-export const RULES_VERSION = `${base.RULES_VERSION}-dispatch-1`
+export const RULES_VERSION = `${base.RULES_VERSION}-dispatch-2`
 
 const timing = roundTiming('short')
 const lastBeat = timing.stocking.offsets.length + timing.shipping.offsets.length - 1
 const turnaround = 2
 const spareBeats = 2
+const stops = ['Oslo', 'Paris']
 
 export function createGame(seed) {
   return { ...base.createGame(seed), version: RULES_VERSION, nextSleigh: null }
@@ -37,9 +38,11 @@ function useAt(state, start, target) {
 }
 
 function nextSleigh(state) {
+  const destination = stops[state.score - 1]
+  if (!destination) return null
   const beat = state.beat + turnaround
-  const first = state.shipped[0]
-  const station = BOARD.stations.find(s => s.paper !== first.paper)
+  const lastGift = state.shipped.at(-1)
+  const station = BOARD.stations.find(s => s.paper !== lastGift.paper)
   const available = state.gifts.filter(gift => {
     const pickup = useAt(state, { ...state.elf, beats: 0 }, gift)
     const wrapped = gift.paper === station.paper ? pickup : useAt(state, pickup, station)
@@ -47,9 +50,9 @@ function nextSleigh(state) {
     const unwrap = gift.paper && gift.paper !== station.paper ? 1 : 0
     return load && beat + load.beats + unwrap + spareBeats <= lastBeat
   })
-  const gift = available.find(g => g.toy !== first.toy) ?? available[0]
+  const gift = available.find(g => g.toy !== lastGift.toy) ?? available[0]
   if (!gift) return null
-  return { beat, order: { destination: 'Oslo', quantity: 1, toy: gift.toy, paper: station.paper } }
+  return { beat, order: { destination, quantity: 1, toy: gift.toy, paper: station.paper } }
 }
 
 export function step(previous, beatIndex, intents = []) {
@@ -57,6 +60,6 @@ export function step(previous, beatIndex, intents = []) {
   const start = arrives ? { ...previous, order: previous.nextSleigh.order, nextSleigh: null } : previous
   const { state, events } = base.step(start, beatIndex, intents)
   if (arrives) events.unshift({ type: 'arrive' })
-  if (previous.score === 0 && state.score === 1) state.nextSleigh = nextSleigh(state)
+  if (state.score > previous.score) state.nextSleigh = nextSleigh(state)
   return { state, events }
 }

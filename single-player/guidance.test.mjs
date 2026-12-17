@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame, playerView, step } from '../shared/rules.mjs'
-import { controls, response } from './guidance.mjs'
+import { controls, response, mission } from './guidance.mjs'
 
 function play(seed = 1) {
   let state = createGame(seed)
@@ -30,6 +30,14 @@ test('a turn toward paper is useful, a wall is an obstruction', () => {
   press('left')
   press('left')
   assert.equal(press('left').reply.type, 'blocked')
+})
+
+test('a wrapped gift leads to the arch, and the belt explains where toys come from', () => {
+  const press = play()
+  assert.match(mission(press('down').view), /belt/i)
+  for (const a of ['left', 'use', 'up', 'up', 'left']) press(a)
+  assert.match(mission(press('use').view), /arch/i)
+  assert.match(mission(press('up').view), /wait/i)
 })
 
 test('empty bay, arrival, refusal and successful load give different cues', () => {
