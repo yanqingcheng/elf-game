@@ -71,6 +71,8 @@ canvas{width:100%;display:block}
 .rhythm i:last-child{right:calc(var(--travel,0)*50% - 7px);left:auto}
 .open .rhythm b{color:white;filter:drop-shadow(0 0 4px #ffb60a)}
 .open .rhythm:before{background:#ffe374;height:5px}
+.open .frame{border-color:#fff6ac;box-shadow:0 0 0 3px #ac5919,0 0 14px #ffcc55aa}
+.open .controls button:not(.dim){border-color:#ffdf75}
 .rhythm b{z-index:1;font-size:24px;transform:scale(calc(1 + var(--pulse,0)*.38));text-shadow:0 0 8px orange}
 .rhythm[data-flash] b{background:#06754b;border:2px solid white;border-radius:50%;font-size:19px;width:28px;height:28px;line-height:24px;color:white}
 .rhythm[data-flash=miss] b,.rhythm[data-flash=miss]:before{background:#c8223f}

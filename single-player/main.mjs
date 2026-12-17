@@ -39,8 +39,9 @@ function tap(action, stamp) {
   const failed = !hit.accepted || reply.type === 'reject' || reply.type === 'blocked'
   if (reply.type === 'deliver') rhythm.bell()
   setText('feedback', reply.text)
-  $('lights').dataset.flash = failed ? 'miss' : 'hit'
-  $('lights').querySelector('b').textContent = failed ? '✕' : '✓'
+  // A bad interaction can still be perfectly timed.
+  $('lights').dataset.flash = hit.accepted ? 'hit' : 'miss'
+  $('lights').querySelector('b').textContent = hit.accepted ? '✓' : '✕'
   $('feedback').classList.toggle('miss', failed)
   until = performance.now() + (failed || reply.type === 'deliver' ? 1350 : 850)
   flashUntil = performance.now() + 215
@@ -115,7 +116,7 @@ function tick() {
   if (!remaining || now >= until) {
     $('feedback').classList.remove('miss')
     setText('feedback', !remaining ? 'Wait for the downbeat' :
-      view.score && !view.sleigh && !view.incomingSleigh ? 'Enjoy the finale!' : 'Tap as the lights meet')
+      view.score && !view.sleigh && !view.incomingSleigh ? 'Enjoy the finale!' : 'Tap when the ring turns gold')
   }
   if (lastView !== view) update(view)
   lastView = view
@@ -135,6 +136,9 @@ async function start(length) {
   rhythm.stop()
   lastView = null
   until = flashUntil = 0
+  delete $('lights').dataset.flash
+  $('lights').querySelector('b').textContent = '✦'
+  $('feedback').classList.remove('miss')
   setText('phase', 'Tuning up…')
   setText('remaining', '')
   setText('feedback', 'Get ready for three bells')

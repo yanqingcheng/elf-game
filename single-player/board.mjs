@@ -227,6 +227,18 @@ export function createBoard(canvas, sprites, stations, poses, { board:BOARD = wo
     const feet = y + 66 - hop * 15
     const head = feet - size * .89
     shadow(x, y + 62, 51 - hop * 12)
+    // Keep the beat in sight even when the player is watching the parcel.
+    if (frame.phase === 'stocking' || frame.phase === 'shipping') {
+      const radius = 53 + (1 - frame.travel) * 22
+      ctx.beginPath()
+      ctx.ellipse(x, y + 59, radius, radius * .29, 0, 0, Math.PI * 2)
+      ctx.strokeStyle = '#0a3859'
+      ctx.lineWidth = 11
+      ctx.stroke()
+      ctx.strokeStyle = frame.open ? '#ffe145' : '#efffff'
+      ctx.lineWidth = frame.open ? 8 : 4
+      ctx.stroke()
+    }
     icon(sheet, pose + sprite[elf.facing], x, feet - size * .45, size, elf.facing === 'left')
 
     carried = null
