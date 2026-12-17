@@ -106,7 +106,7 @@ export async function lodge(floor, interact) {
     const stride = Math.floor(distance / (size * .32)) % 4
     const standing = look ? 1 : 0
     ctx.save()
-    if (actor !== me && Math.abs(x - me.x) < 132 && Math.abs(y - me.y) < 200) ctx.globalAlpha = .42
+    if (actor !== me && y > me.y && Math.abs(x - me.x) < 112 && y - me.y < 145) ctx.globalAlpha = .52
     shadow(x, y, size, actor === me)
     if (target && (facing !== 0 || !(stride % 2))) {
       const lift = reduced ? 0 : 6 * Math.sin((distance / (size * .32) % 1) * Math.PI)
@@ -174,22 +174,21 @@ export async function lodge(floor, interact) {
     }
     for (const actor of [me, ...guests].sort((a, b) => a.y - b.y)) {
       const i = guests.indexOf(actor)
-      drawElf(actor, i < 0 ? outfit : i + 1, (ms + i * 1466) % 4950 < 145, reduced)
+      drawElf(actor, i < 0 ? outfit : i + 1, (ms + (i + 2) * 1466) % 4950 < 145, reduced)
     }
     tag.classList.toggle('below', me.y < 621)
     tag.style.left = me.x / 10 + '%'
     tag.style.top = (me.y + (me.y < 621 ? 40 : -234)) / 12.5 + '%'
     sparks(120, 290, ms - jingled, reduced)
     sparks(me.x, me.y - 155, ms - reward, reduced)
-    const ride = (ms - train) / 3600
-    if (ride >= 0 && ride < 1) {
-      const x = reduced ? 485 : -90 + 1540 * ride
+    const elapsed = ms - train
+    if (elapsed >= 0 && elapsed < 6100) {
+      // Stop on the rug long enough to spot the little train and its cargo.
+      const x = reduced ? 485 : Math.min(655, -90 + elapsed * .45) + Math.max(0, elapsed - 4400) * .48
       const y = 1105
       shadow(x, y, 132)
       icon(0, 4, x, y, 113)
-      if (!reduced) {
-        for (let i = 1; i <= 3; i++) icon(0, i % 2 ? 6 : 7, x - i * 116, y, 85)
-      }
+      for (let i = 1; i <= 3; i++) icon(0, i % 2 ? 6 : 7, x - i * 116, y, 85)
     }
   }
 

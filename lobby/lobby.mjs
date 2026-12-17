@@ -17,6 +17,7 @@ let start = performance.now(), hintUntil = 0, lastMix = -Infinity
 let scene, last, lastUpdate, lastReward, paused = false
 let room = live ? liveLobby(window, playing => {
   paused = playing
+  if (playing) last = 'admitted'
   band.pause(playing)
   panel.close()
   scene?.reset()
@@ -124,7 +125,8 @@ function transition(view) {
     $('practice').hidden = state !== 'admitted'
     if (state === 'admitted') band.jingle(67, 74, 79)
   }
-  if (state === 'returned' && result.round !== lastReward) {
+  const earned = state === 'returned' && result.round !== lastReward
+  if (earned) {
     lastReward = result.round
     panel.close()
     const unlock = !player.unlocked(2)
@@ -137,7 +139,7 @@ function transition(view) {
     band.jingle(74, 79)
     hint('Explore while you wait!')
   }
-  if ((state === 'idle' || state === 'returned') && last === 'queued') hint('You’re out of the queue.')
+  if (!earned && (state === 'idle' || state === 'returned') && last === 'queued') hint('You’re out of the queue.')
   if (state === 'idle' && last === 'disconnected') hint('Welcome back! Join when you’re ready.')
   last = state
 }
@@ -198,7 +200,7 @@ function update() {
   }
   if (!$('controls').hidden) {
     $('full').disabled = queued || playing || away
-    $('full').textContent = view.full ? 'Switch to one room of 2' : 'Try 3 rooms of 8'
+    $('full').textContent = view.full ? 'Simulate 1 room of 2' : 'Simulate 3 rooms of 8'
     $('priority').setAttribute('aria-pressed', String(demo))
     $('priority').textContent = 'Demo priority · ' + (demo ? 'On' : 'Off')
     $('explain').textContent = demo ? 'You get first place when you queue.' : 'The first elf in line goes first.'
