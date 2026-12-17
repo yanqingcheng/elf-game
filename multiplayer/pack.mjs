@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -23,3 +23,5 @@ for (const file of readdirSync(join(root,'multiplayer/client'))) {
 write('multiplayer/time.mjs',readFileSync(join(root,'multiplayer/time.mjs')))
 const html = readFileSync(join(root,'multiplayer/index.html'),'utf8')
 write('index.html',html.replace('<head>','<head>\n  <base href="./multiplayer/">'))
+
+cpSync(join(root,'lobby'),join(dist,'lobby'),{recursive:true,filter:p=>!p.endsWith('.md') && !p.endsWith('.test.mjs')})

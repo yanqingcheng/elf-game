@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { WebSocketServer, WebSocket } from 'ws'
 import { maxSeats } from '../../shared/coop.mjs'
 import { admit, advance, code, command, newRoom, nextWake, Refusal, snapshot } from './room.mjs'
+import { lodge } from './lodge.mjs'
 import { memoryStore } from './memory.mjs'
 
 function send(ws, message) {
@@ -16,20 +17,36 @@ export function createService({
 } = {}) {
   const wss = new WebSocketServer({ server, path: '/api/ws', maxPayload: 1536 })
   const groups = new Map()
+  const lobby = lodge(store, capacity, send)
 
   function schedule(group, room) {
     clearTimeout(group.timer)
     if (!group.sockets.size) return
     group.timer = setTimeout(() => {
       store.change(room.id, (current, now) => ({ room: current, update: advance(current, now) }))
-        .catch(() => { for (const ws of group.sockets) ws.close(1012, 'Room unavailable') })
-    }, Math.max(1, nextWake(room) - Date.now()))
+        .catch(error => {
+          // Another gateway may have retired the room. Its result is in flight
+          // on the separate subscriber connection. Never close a returned elf.
+          setTimeout(() => {
+            if (groups.get(room.id) !== group || group.seq > room.seq) return
+            for (const ws of group.sockets) ws.close(1012, 'Room unavailable')
+          }, error instanceof Refusal ? 1000 : 0).unref()
+        })
+    }, Math.min(10000, Math.max(1, nextWake(room) - Date.now())))
   }
 
   store.subscribe((room, update) => {
+    if (update.tickets) lobby.assign(room, update.tickets, attach)
     const group = groups.get(room.id)
     if (!group || group.seq >= room.seq) return
     group.seq = room.seq
+    if (update.result) {
+      clearTimeout(group.timer)
+      groups.delete(room.id)
+      for (const ws of group.sockets) lobby.enter(ws, update.result)
+      group.sockets.clear()
+      return
+    }
     for (const ws of group.sockets) {
       if (update.closed || !room.seats.some(s => s.connection === ws.connectionId)) {
         ws.close(1000, 'Seat released')
@@ -48,6 +65,7 @@ export function createService({
   }
 
   function detach(ws) {
+    if (ws.inLodge) return lobby.close(ws)
     const group = groups.get(ws.room)
     if (!group?.sockets.delete(ws)) return
     if (!group.sockets.size) {
@@ -67,13 +85,18 @@ export function createService({
       const result = admit(room, now, ws.connectionId, create ? null : message.token)
       return { room, update: {}, result }
     }, create)
+    attach(ws,room,result)
+  }
+
+  function attach(ws,room,result) {
+    const id = room.id
     ws.room = id
     ws.seat = result.seat
     if (!groups.has(id)) groups.set(id, { sockets: new Set(), seq: -1 })
     const group = groups.get(id)
     group.sockets.add(ws)
     if (ws.readyState !== WebSocket.OPEN) return detach(ws)
-    send(ws, { type:'welcome', room:id, ...result, mode:store.mode, region:process.env.VERCEL_REGION ?? 'local' })
+    send(ws, { type:'welcome', room:id, audience:!!room.audience, ...result, mode:store.mode, region:process.env.VERCEL_REGION ?? 'local' })
     send(ws, snapshot(room, ws.seat))
     schedule(group, room)
   }
@@ -83,7 +106,9 @@ export function createService({
     if (m.type === 'ping' && Number.isFinite(m.echo)) {
       return send(ws, { type:'pong', echo:m.echo, now:Date.now() })
     }
+    if (ws.inLodge) return lobby.receive(ws,m)
     if (!ws.room) {
+      if (m.type === 'lodge' && store.crowd) return lobby.enter(ws)
       if (!['create','join'].includes(m.type)) throw new Refusal('Join first.')
       return enter(ws, m)
     }
@@ -102,7 +127,7 @@ export function createService({
       return ws.close(1008, 'Game origin required')
     }
     ws.connectionId = code()
-    const timeout = setTimeout(() => { if (!ws.room) ws.close(1008, 'Join timed out') }, 15000)
+    const timeout = setTimeout(() => { if (!ws.room && !ws.inLodge) ws.close(1008, 'Join timed out') }, 15000)
     let windowStart = Date.now(), count = 0, chain = Promise.resolve()
     ws.on('error', () => ws.terminate())
     ws.on('message', (raw, binary) => {

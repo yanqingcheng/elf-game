@@ -12,9 +12,25 @@ const endpoint = location.protocol === 'https:' ? 'wss://shipmas-coop.vercel.app
 let ws, me, state, clock, draw, playing, ping, animation, used = -1, until = 0, resynced
 let reconnects = 0, errors = 0, misses = 0, local = [], remote = []
 let room = location.hash.slice(1)
+let audience = false, lastLodge, queued = false
+const plaza = $('plaza')
+function post(message) { plaza.contentWindow?.postMessage(message,location.origin) }
+window.addEventListener('message',event => {
+  if (!audience || event.origin !== location.origin || event.source !== plaza.contentWindow) return
+  const m = event.data
+  if (m?.type === 'lodge-ready' && lastLodge) post(lastLodge)
+  if (m?.type === 'reconnect') { ws?.close(); connect() }
+  if (me || playing) return
+  if (m?.type === 'walk') send('walk',{x:m.x,y:m.y,look:m.look})
+  if (m?.type === 'queue' || m?.type === 'unqueue') {
+    queued = m.type === 'queue'
+    if (clock) send(m.type)
+  }
+})
 const elapsed = () => performance.now() + clock.offset - state.run.zero
 function show(id) {
   for (const page of document.querySelectorAll('main')) page.hidden = page.id !== id
+  $('sound').hidden = id === 'lounge'
   document.body.classList.toggle('playing', id === 'game')
   if (id === 'game') $('soundSlot').append($('sound'))
   else document.body.prepend($('sound'))
@@ -66,7 +82,9 @@ function sync() {
 }
 function connect() {
   stop()
-  show('waiting')
+  lastLodge = null
+  queued = false
+  show(audience ? 'lounge' : 'waiting')
   set('note','Connecting to the workshop…')
   $('retry').hidden = $('invite').hidden = $('begin').hidden = true
   clock = state = null
@@ -76,18 +94,31 @@ function connect() {
   const timeout = setTimeout(() => { if (socket === ws && !clock) socket.close() }, 15000)
   socket.onopen = () => {
     if (ws !== socket) return
-    send(room ? 'join':'create', { room, token:me?.token })
+    send(room ? 'join' : audience ? 'lodge':'create', { room, token:me?.token })
   }
   socket.onmessage = async event => {
     if (socket !== ws) return
     const m = JSON.parse(event.data)
+    if (m.type === 'entered') {
+      stop()
+      state = me = null
+      room = ''
+      show('lounge')
+      await audio
+      if (ws === socket && !clock) sync()
+    }
+    if (m.type === 'lodge') {
+      lastLodge = m
+      post(m)
+    }
     if (m.type === 'welcome') {
       me = m
       room = m.room
-      history.replaceState(null,'',location.pathname+location.search+'#'+room)
+      if (audience) { queued = false; post({ type:'playing' }) }
+      else history.replaceState(null,'',location.pathname+location.search+'#'+room)
       $('link').value = location.href
       await audio
-      if (ws === socket) sync()
+      if (ws === socket && !clock) sync()
     }
     if (m.type === 'pong') {
       const now = performance.now()
@@ -98,8 +129,8 @@ function connect() {
       clock = estimate(ping)
       reconnects = 0
       if (first) {
-        send('ready')
-        refresh()
+        if (me) { send('ready'); refresh() }
+        else if (queued) send('queue')
       } else if (playing && elapsed() < timing.shipping.start) sound.start(elapsed())
     }
     if (m.type === 'state') {
@@ -124,6 +155,10 @@ function connect() {
   socket.onclose = () => {
     clearTimeout(timeout)
     if (socket !== ws || failed) return
+    if (audience && !me) {
+      post({type:'disconnected'})
+      return
+    }
     error('Lost the workshop. Trying to reconnect…')
     if (me && ++reconnects < 4) setTimeout(() => { if (ws === socket) connect() },450*reconnects)
     else set('note','Could not connect. Retry or play solo.')
@@ -190,6 +225,7 @@ function tick() {
   const frame = frameAt(ms,{usedBeat:used,lateMs:ms>=timing.shipping.start?72:90})
   if (frame.phase === 'finish' && state.view.phase === 'finished') {
     stop()
+    if (audience) return
     show('finish')
     set('result',state.view.score ? 'Shipmas saved!' : 'The sleigh flew off!')
     set('tally',state.view.score+' team bells · '+state.run.roster.length+' elves')
@@ -229,16 +265,27 @@ function tap(action, stamp) {
   requestAnimationFrame(() => local.push(Math.round(performance.now()-stamp)))
 }
 function leave() {
-  send('leave')
+  if (me) send('leave')
+  audience = queued = false
+  lastLodge = null
+  plaza.removeAttribute('src')
   ws?.close()
   ws = me = state = null
   stop()
   history.replaceState(null,'',location.pathname)
   room = ''
-  set('start','Create room')
+  set('start','Create private room')
+  $('lodge').hidden = false
+  $('start').className = 'secondary'
   show('home')
 }
 $('start').onclick = connect
+$('lodge').onclick = () => {
+  audience = true
+  plaza.src = '../lobby/?live=1'
+  connect()
+}
+$('exitLodge').onclick = leave
 $('invite').onclick = async () => {
   try { await navigator.clipboard.writeText($('link').value); set('invite','Link copied!') }
   catch { $('link').hidden = false; $('link').select() }
@@ -261,5 +308,8 @@ for (const b of document.querySelectorAll('[data-action]')) {
   b.onclick = e => { if (!e.detail) tap(b.dataset.action,e.timeStamp) }
 }
 await Promise.all(['sprites','poses','stations'].map(id => $(id).decode()))
-set('start',room ? 'Join room' : 'Create room')
+set('start',room ? 'Join room' : 'Create private room')
+$('lodge').disabled = false
+$('lodge').hidden = !!room
+if (room) $('start').className = 'primary'
 $('start').disabled = false

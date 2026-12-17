@@ -23,12 +23,16 @@
     <h1><img src="../assets/title.webp" alt="The Night Before Shipmas"></h1>
     <img class="hero" src="../assets/elf.webp" alt="">
     <div class="menu">
-      <button id="start" class="primary" disabled>Loading…</button>
-      <button id="lodge" class="secondary" hidden>Enter Elf Lodge</button>
+      <button id="lodge" class="primary" disabled>Enter Elf Lodge</button>
+      <button id="start" class="secondary" disabled>Loading…</button>
       <button id="help" class="secondary">How to play</button>
       <p id="pitch">Wrap to the beat. Ship together!</p>
       <a href="../single-player/index.html">Play solo</a>
     </div>
+  </main>
+  <main id="lounge" hidden>
+    <iframe id="plaza" title="Elf Lodge" allow="autoplay"></iframe>
+    <button id="exitLodge" aria-label="Leave the lodge">Exit</button>
   </main>
   <main id="waiting" class="screen" hidden>
     <h1><img src="../assets/title.webp" alt="The Night Before Shipmas"></h1>

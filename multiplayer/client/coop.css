@@ -17,3 +17,6 @@ button:disabled{opacity:.65;cursor:default}
 #game .clock{font-variant-numeric:tabular-nums}
 #waiting .row button{padding:8px 16px}
 @media(max-height:630px){#waiting .card{gap:8px;padding:10px}#waiting h1{width:170px}#home .hero{width:32dvh}#waiting h2{font-size:23px}}
+#plaza{width:100%;height:100dvh;display:block;border:0}
+#exitLodge{position:fixed;bottom:4px;right:4px;font-size:13px;padding:4px 10px}
+#home .hero{max-width:min(82vw,36dvh)}

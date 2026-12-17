@@ -23,6 +23,7 @@ export function admit(room, now, connection, token) {
     Object.assign(seat, { connection, until: null, ready: false })
     return { seat: seat.id, token }
   }
+  requireThat(!room.audience, 'Join the queue in the lodge.')
   requireThat(!live(room), 'The round has started. Try again after the song.')
   requireThat(room.seats.length < room.capacity, 'Room full. Start another room or play solo.')
   const id = Array.from({ length: room.capacity }, (_, i) => i).find(i => !room.seats.some(s => s.id === i))
@@ -71,7 +72,8 @@ export function command(room, now, connection, m) {
 
 export function nextWake(room) {
   const next = live(room) ? room.run.zero + beats[room.game.beat + 1] + grace : Infinity
-  return Math.min(next, room.expires, ...room.seats.map(s => s.until ?? Infinity))
+  const returning = room.audience && !live(room) ? room.run.zero + timing.shipping.end + 250 : Infinity
+  return Math.min(next, returning, room.expires, ...room.seats.map(s => s.until ?? Infinity))
 }
 
 // All deadline owners use the same snapshot. The store commits only against
@@ -80,6 +82,9 @@ export function advance(room, now, intent) {
   const update = intent ? { intent } : {}
   room.seats = room.seats.filter(s => s.until === null || s.until > now)
   if (!room.seats.length || now >= room.expires) return { closed: true }
+  if (room.audience && !live(room) && now >= room.run.zero + timing.shipping.end + 250) {
+    return { closed:true, result:{ round:room.run.id, bells:room.game.score } }
+  }
   while (live(room)) {
     const beat = room.game.beat + 1
     // A tap can beat a delayed timer. Close overdue beats in order before
