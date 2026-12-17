@@ -12,6 +12,7 @@ export function tips({ state, live }, touch) {
   if (state === 'idle' || state === 'returned') return [
     walk, 'Tap the big door or walk up to join.',
     live ? 'Tutorial first, then Level 2 together.' : 'Try the train or ring the tree bell.',
+    'Walk over all five musical tiles.',
     'Ring the tree bell for an outfit.', walk,
   ]
   return [walk]

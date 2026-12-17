@@ -1,3 +1,4 @@
+import { snowPiano } from './snow-piano.mjs'
 import { onRug, entersDoor, drawRug } from './entrance.mjs'
 import { arrivals, clamp, floorPoint, landmarks, moveOnFloor, normalise, position, side, spawn } from './plaza.mjs'
 
@@ -41,7 +42,8 @@ function walk(actor, dt, speed) {
   }
 }
 
-export async function lodge(floor, interact) {
+export async function lodge(floor, interact, jingle) {
+  const piano = snowPiano(jingle)
   const ctx = floor.querySelector('canvas').getContext('2d')
   const tag = floor.querySelector('#you')
   const sheets = await Promise.all([
@@ -263,6 +265,7 @@ export async function lodge(floor, interact) {
     if (mini.canvas.width !== size) mini.canvas.width = mini.canvas.height = size
     mini.setTransform(size / side, 0, 0, size / side, 0, 0)
     mini.drawImage(art, 0, 0, side, side)
+    piano.map(mini)
     for (const actor of [...guests.values(), me]) {
       const mine = actor === me
       mini.beginPath()
@@ -321,6 +324,7 @@ export async function lodge(floor, interact) {
     ctx.setTransform(1, 0, 0, 1, -cameraX, -cameraY)
     ctx.drawImage(art, 0, 0, side, side)
     drawRug(ctx, view.state === 'queued')
+    piano.draw(ctx, ms, me, reduced, guests)
     shadow(2580, 915, 205)
     icon(1, mouth, 2580, 915, 205)
     ctx.font = '900 64px Nunito, sans-serif'
@@ -377,6 +381,7 @@ export async function lodge(floor, interact) {
       me.target = null
     },
     reset() {
+      piano.reset()
       closeMap()
       held.clear()
       Object.assign(me, elf(1500, 1530))

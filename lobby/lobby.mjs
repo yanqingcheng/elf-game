@@ -264,7 +264,7 @@ function frame(time) {
 }
 
 try {
-  scene = await lodge($('floor'), interact)
+  scene = await lodge($('floor'), interact, band.jingle)
   start = performance.now()
   requestAnimationFrame(frame)
 } catch (error) {
