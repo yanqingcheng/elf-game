@@ -115,7 +115,7 @@ Parallel work can start once the tile definitions, action names, beat schedule a
 
 One level with two fixed tempos. No continuous acceleration. Rearrange, repeat or cut the themes to fit play. Never exceed 160 bpm.
 
-**Music direction, 17 December** · 120 bpm for Sugar Plum, 150 bpm for Trepak. Each quarter note is one step. The earlier 100 → 120 pair remains available for the latency experiment.
+**Music direction, 17 December** · The elf steps at 120 bpm in Sugar Plum and 150 bpm in Trepak. Each written quarter note spans two steps in Sugar Plum and one in Trepak. The earlier 100 → 120 pair remains available for the latency experiment.
 
 - *Short round* · 16 stocking beats (8 s), two seconds of warning, three count-in beats (1.2 s), 32 shipping beats (12.8 s). The first sleigh lands at 11.2 s and play ends at 24 s, measured from the first stocking downbeat.
 - *Full trial* · 96 stocking beats (48 s) and 224 shipping beats (89.6 s). With the same warning and count-in, shipping starts at 51.2 s and play ends at 2 min 20.8 s. Adjust phrase lengths and order density after playing.

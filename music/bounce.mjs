@@ -39,7 +39,7 @@ function wav(name, [left, right]) {
 }
 
 const { layers } = renderer(piece)(duration)
-const mix = [new Float32Array(duration * rate), new Float32Array(duration * rate)]
+const mix = layers.backing.map(channel => new Float32Array(channel.length))
 for (const [name, stereo] of Object.entries(layers)) {
   wav(name, stereo)
   for (let ch = 0; ch < 2; ch++) {

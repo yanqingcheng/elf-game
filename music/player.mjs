@@ -53,10 +53,20 @@ export function createMusic(context, { length = 'short', tempi, destination = co
     setMix(mix)
   }
 
-  let timer, zero
+  // The short cut occupies 19.6 MiB as three stereo buffers. Render it once,
+  // before choosing the downbeat, so even a blocked tab cannot starve the beat.
+  const lead = 180 / piece.timing.stocking.bpm
+  const { layers } = renderer(piece, -lead)(lead + piece.duration)
+  const clips = {}
+  for (const [part, [left, right]] of Object.entries(layers)) {
+    const clip = context.createBuffer(2, left.length, rate)
+    clip.copyToChannel(left, 0)
+    clip.copyToChannel(right, 1)
+    clips[part] = clip
+  }
+  let zero
   const active = new Set()
   function stop() {
-    clearTimeout(timer)
     for (const node of active) {
       node.stop()
       node.disconnect()
@@ -76,31 +86,19 @@ export function createMusic(context, { length = 'short', tempi, destination = co
     if (!Number.isFinite(offset) || offset < 0 || offset >= piece.duration) {
       throw new RangeError('Start offset is outside the track')
     }
-    const from = countIn && !offset ? -180 / piece.timing.stocking.bpm : offset
-    const render = renderer(piece, from)
-    let block = render(.8)
-    zero = (at ?? context.currentTime + .08) - from
-    function schedule() {
-      const when = zero + block.time
-      const skip = Math.max(0, context.currentTime - when)
-      for (const [name, [left, right]] of Object.entries(block.layers)) {
-        if (skip >= left.length / rate) continue
-        const audio = context.createBuffer(2, left.length, rate)
-        audio.copyToChannel(left, 0)
-        audio.copyToChannel(right, 1)
-        const node = context.createBufferSource()
-        node.buffer = audio
-        node.connect(faders[name])
-        active.add(node)
-        node.onended = () => active.delete(node)
-        node.start(when + skip, skip)
-      }
-      timer = setTimeout(() => {
-        block = render(.8)
-        if (block) schedule()
-      }, Math.max(0, (when - context.currentTime - .8) * 1000))
+    const from = countIn && !offset ? -lead : offset
+    const when = at ?? context.currentTime + .08
+    const skip = Math.max(0, context.currentTime - when)
+    zero = when - from
+    if (from + skip >= piece.duration) return zero
+    for (const [part, clip] of Object.entries(clips)) {
+      const node = context.createBufferSource()
+      node.buffer = clip
+      node.connect(faders[part])
+      active.add(node)
+      node.onended = () => active.delete(node)
+      node.start(when + skip, lead + from + skip)
     }
-    schedule()
     return zero
   }
 

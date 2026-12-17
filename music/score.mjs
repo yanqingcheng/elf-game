@@ -39,7 +39,7 @@ function shipping(d) {
   }
   run('brass', 'bassoon', 1.5, .25, 'D3 G3 C4 E4 G4 E4 C4 G3', .163, .19, -.35)
   run('chimes', 'piccolo', 5.5, .25, 'D6 B5 . . G5 A5 B5 D6', .086, .17, .42)
-  run('brass', 'trombone', 8.5, .5, 'C4 . A3 . D4 . B3 F#3', .133, .24, .26)
+  run('brass', 'trombone', 8.5, .5, 'C4 . A3 . D4 . B3 G3', .133, .24, .26)
   run('arcade', 'harp', 11.5, .25, 'D4 F#4 B4 D5 G5 B5 F#5 D5', .137, .71, -.31)
   run('strings', 'timpani', 14.5, .25, 'D3 D3 G2 D3 G2 D3', .158, .4, .17)
   choir(hit, 16, [55, 59, 62], 1.78, .098, 'ah')
