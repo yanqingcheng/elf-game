@@ -91,6 +91,8 @@ for (const [i, button] of looks.entries()) {
 
 function change(action) {
   if (action === 'leave') scene.stop()
+  if (live && action === 'join') hint('Joining the queue…')
+  if (live && action === 'leave') hint('Leaving the queue…')
   panel.close()
   const ms = now()
   if (!live && action === 'skip') {

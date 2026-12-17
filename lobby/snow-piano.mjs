@@ -1,16 +1,18 @@
 // The five chimes sit on the south rim of the snowflake. A G major
 // pentatonic scale lets even a zigzag fit the lodge waltz.
 const keys = [
-  [1220, 1840, 79, '#ce2351'],
-  [1360, 1880, 81, '#df6016'],
+  [1220, 1770, 79, '#ce2351'],
+  [1360, 1850, 81, '#df6016'],
   [1500, 1895, 83, '#008969'],
-  [1640, 1880, 86, '#1469ca'],
-  [1780, 1840, 88, '#8638b3'],
+  [1640, 1850, 86, '#1469ca'],
+  [1780, 1770, 88, '#8638b3'],
 ]
 
-function underfoot(elf) {
-  if (elf.y < 1775 || elf.y > 1960) return
-  return keys.find(([x, y]) => Math.abs(x - elf.x) < 70 && Math.abs(y - elf.y) < 65)
+function underfoot(elf, playing = false) {
+  // Start on a real tile, then allow a straight run across the curved row.
+  if (elf.y < 1705 || elf.y > 1960) return
+  const key = keys[Math.floor((elf.x - 1150) / 140)]
+  if (key && (playing || Math.abs(key[1] - elf.y) <= 65)) return key
 }
 
 function tile(ctx, [x, y, , colour], lit, pressed) {
@@ -53,7 +55,7 @@ export function snowPiano(jingle = () => {}) {
 
   function step(ms, me) {
     if (lit.size === keys.length && ms - finale >= 1500) lit.clear()
-    const key = underfoot(me)
+    const key = underfoot(me, Boolean(last))
     if (last === key) return
     last = key
     if (!key) return

@@ -12,6 +12,7 @@ little map and choose a destination. On the open map use the arrows, then
 Enter to walk or Escape to cancel. The gold marker is you. The rectangle
 shows what the camera sees. Other elves can pass through you.
 
+Step across the five musical tiles south of the snowflake for a fanfare.
 Ring the tree bell for Sugar Plum, start the toy train and
 visit Mrs Claus for outfits. Finish a shift to unlock Snow Queen. The score
 counts team bells earned on shifts. The first interaction starts the music.
@@ -42,11 +43,21 @@ the socket, matchmaking, room capacity, admission and results. At least two
 elves must join the line to start a live shift. The iframe accepts messages
 only from its parent on that origin.
 
-**Join queue** signs you up for one round of about three minutes. It starts
+Walk onto the green rug at the big door, tap the door or press **Join queue**
+to sign up for one round of about three minutes. It starts
 automatically when a room opens. The same crew plays the 24-second tutorial
 and goes straight into the 2m 21s full shift. The lodge shows one team score
 after both levels. Choose **Queue again** to play another round.
 
+**Spectate** opens a public game with a one-second delay and follows that
+crew into Level 2. You can join or leave the queue while watching. Admission
+takes you straight to your own game. Back or Escape returns to the square.
+The offline rehearsal has no live board to watch.
+
+- The gateway advertises `spectate: true` on lodge snapshots when supported.
+  The iframe opts in or out with `{type:'spectate', active:boolean}`. Only
+  watching visitors receive `spectator` frames. These show the board, crew,
+  phase and team bells without codes, seats, orders or the toys inside parcels.
 - The iframe sends `lodge-ready`, `queue`, `unqueue`, `reconnect`, and changed
   `walk` poses at most once per 340 ms. Poses carry normalized `x`, `y`
   and cosmetic `look` from 0 to 2.

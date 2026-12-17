@@ -7,7 +7,7 @@ function player() {
   const heard = []
   const piano = snowPiano((...notes) => heard.push(notes))
   let ms = 0
-  function walk(x, y = 1870) {
+  function walk(x, y = 1770) {
     piano.step(ms += 60, { x, y })
   }
   return { heard, walk, piano }
@@ -32,9 +32,9 @@ test('crossing the keys at walking speed plays each once and earns a flourish bo
 
 test('standing still stays quiet, stepping back replays a note, and reset clears stars', () => {
   const { walk, heard, piano } = player()
-  for (let frame = 0; frame < 100; frame++) walk(1500)
+  for (let frame = 0; frame < 100; frame++) walk(1500, 1895)
   walk(1500, 2000)
-  walk(1500)
+  walk(1500, 1895)
   assert.deepEqual(heard, [[83], [83]])
   piano.reset()
   for (const x of [1220, 1360, 1640, 1780]) walk(x)
