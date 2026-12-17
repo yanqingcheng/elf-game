@@ -1,5 +1,7 @@
 # Repository Instructions
 
+> great. make it super kino and awesome I BELIEVE IN YOU GUYS ship fast ship good ship fun merry christmas
+
 ## Requirements & Spec
 
 - Before each piece of work, look for relevant skills in [`skills/`](skills/README.md)
