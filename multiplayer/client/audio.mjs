@@ -1,3 +1,4 @@
+import { landmarkBand } from './landmarks.mjs'
 import { createMusic } from '../../music/player.mjs'
 import { audibleMs, warmScore } from '../../single-player/rhythm/index.mjs'
 import { openingFor } from '../../single-player/rhythm/timeline.mjs'
@@ -5,7 +6,7 @@ import { openingFor } from '../../single-player/rhythm/timeline.mjs'
 export function soundtrack() {
   const tracks = new Map()
   let warming = warmScore()
-  let ctx, music, output, lastMix, muted = false
+  let ctx, music, output, landmarks, lastMix, muted = false
   function bell(notes = [880,1320]) {
     if (!output || ctx.state !== 'running') return
     for (const [i,note] of notes.entries()) {
@@ -42,6 +43,7 @@ export function soundtrack() {
   }
   function stop() {
     music?.stop()
+    landmarks?.stop()
     music = lastMix = null
   }
   function start(ms, length = 'short') {
@@ -53,9 +55,18 @@ export function soundtrack() {
     if (ms >= next.duration * 1000) return stop()
     if (music !== next) stop()
     music = next
-    music.start({ at, countIn:true })
+    const zero = music.start({ at, countIn:true })
+    landmarks ??= landmarkBand(ctx, output)
+    landmarks.start(zero, music.timing, length)
     // Resync restarts the faders while the room is frozen between movements.
-    if (lastMix) music.setGifts(...lastMix)
+    if (lastMix) mix(lastMix)
+  }
+  function mix(view) {
+    if (!music) return
+    const other = view.elves.filter(e => e.seat !== view.elf.seat && e.held)
+    lastMix = view
+    music.setGifts(view.elf, [...view.gifts, ...other.map(e => ({...e.held,x:e.x,y:e.y}))])
+    landmarks.mix(view)
   }
   return {
     unlock, start, bell, stop,
@@ -65,11 +76,6 @@ export function soundtrack() {
       if (output) output.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, .01)
       return muted
     },
-    mix(view) {
-      if (!music) return
-      const other = view.elves.filter(e => e.seat !== view.elf.seat && e.held)
-      lastMix = [view.elf, [...view.gifts, ...other.map(e => ({...e.held,x:e.x,y:e.y}))]]
-      music.setGifts(...lastMix)
-    },
+    mix,
   }
 }
