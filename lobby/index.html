@@ -37,7 +37,6 @@
         <b id="you" aria-hidden="true">YOU</b>
         <div id="hint" role="status">Tap the floor to walk</div>
       </div>
-      <button id="spectate" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Spectate</button>
       <section id="watch" aria-label="Watching a public game" hidden>
         <div><strong id="watchTitle" role="status"></strong><small id="watchScore"></small></div>
         <button id="back" aria-label="Back to the lodge">Back</button>
@@ -61,7 +60,10 @@
         <strong>24s tutorial → 2m 21s full shift</strong>
         Same crew · One score · About 3 min
       </div>
-      <button class="primary" id="queue" disabled>Loading…</button>
+      <div class="actions">
+        <button class="primary" id="queue" disabled>Loading…</button>
+        <button id="spectate" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Spectate</button>
+      </div>
     </footer>
   </main>
   <dialog id="panel" aria-labelledby="heading">
