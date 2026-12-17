@@ -1,0 +1,24 @@
+{
+  "version": "2-dispatch-1",
+  "seed": 1,
+  "intents": [
+    { "beat": 0, "action": "use" },
+    { "beat": 1, "action": "up" },
+    { "beat": 2, "action": "up" },
+    { "beat": 3, "action": "left" },
+    { "beat": 4, "action": "use" },
+    { "beat": 5, "action": "up" },
+    { "beat": 20, "action": "use" },
+    { "beat": 23, "action": "down" },
+    { "beat": 24, "action": "down" },
+    { "beat": 25, "action": "right" },
+    { "beat": 26, "action": "down" },
+    { "beat": 27, "action": "use" },
+    { "beat": 28, "action": "up" },
+    { "beat": 29, "action": "use" },
+    { "beat": 30, "action": "left" },
+    { "beat": 31, "action": "up" },
+    { "beat": 32, "action": "up" },
+    { "beat": 33, "action": "use" }
+  ]
+}

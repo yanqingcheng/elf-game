@@ -1,0 +1,57 @@
+import { BOARD, at, canLand, directions, obstruction } from '../shared/warehouse.mjs'
+
+export const paperName = { red: 'red stripes', blue: 'blue dots' }
+export const describe = gift => gift.paper ? paperName[gift.paper] + ' parcel' : gift.toy
+
+// Every hint uses the same public view as the board. A wrapped parcel must
+// always offer Load, even when the hidden toy would make the sleigh refuse it.
+export function controls(view) {
+  const { elf: { held }, target, gifts, sleigh, throwZone } = view
+  const tile = obstruction(view, target)
+  const mark = at(target)
+  const ahead = ({
+    factory: 'conveyor', bay: sleigh ? 'sleigh' : 'empty arch', wall: 'wall',
+    station: paperName[BOARD.stations.find(mark)?.paper] + ' roll',
+  })[tile] ?? (tile === 'gift' ? describe(gifts.find(mark)) : 'floor')
+  const hint = (use, reason) => ({ use, reason, ahead, available: !reason, canThrow: throwZone.length > 0 })
+
+  if (tile === 'wall') return hint('Wall', 'Edge of the workshop')
+  if (tile === 'factory') return hint('Belt', 'Toys come out above the belt')
+  if (tile === 'gift') return held ? hint('Full', 'Set down your gift first') : hint('Take')
+  if (tile === 'bay' && !sleigh) return hint('Empty', 'No sleigh here yet')
+  if (!held) return hint('Take', 'Face a toy or parcel first')
+  if (tile === 'station') return held.paper ? hint('Wrapped', 'Unwrap first') : hint('Wrap')
+  if (tile === 'bay') return held.paper ? hint('Load') : hint('Bare toy', 'Wrap your toy first')
+  return canLand(view, target) ? hint('Place') : hint('No room', 'Keep a path clear')
+}
+
+const messages = {
+  pickup: 'Got it!', wrap: 'Wrapped!', unwrap: 'Unwrapped!', place: 'Set down',
+  throw: 'On its way!', deliver: 'Shipped! +1 bell', move: 'On beat!',
+}
+
+export function response(view, action, events) {
+  const event = events.find(e => !['phase', 'supply', 'arrive'].includes(e.type))
+  if (!event) return
+  const { type, reason } = event
+  if (type === 'blocked' && Object.hasOwn(directions, action) && ['station', 'gift', 'bay'].includes(reason)) {
+    return { type: 'turn', text: 'Facing ' + controls(view).ahead }
+  }
+  if (type === 'reject' || type === 'blocked') {
+    const text = action === 'throw' ? (view.elf.held ? 'No safe landing' : 'Take a gift first')
+      : action === 'unwrap' ? 'No paper to remove'
+      : controls(view).reason ?? 'Wrong parcel! Try again'
+    return { type, text }
+  }
+  return { type, text: messages[type] }
+}
+
+export function mission(view) {
+  if (view.incomingSleigh) return 'Another sleigh is coming!'
+  if (view.sleigh) return 'Stand by the sleigh to see its order'
+  if (view.score) return view.score > 1 ? 'Both sleighs loaded!' : 'Sleigh away!'
+  const { held } = view.elf
+  if (held?.paper) return 'Remember what’s inside!'
+  if (held) return 'Face a paper roll to wrap'
+  return controls(view).available ? 'Take a toy on the beat' : 'Turn toward a toy to take it'
+}
