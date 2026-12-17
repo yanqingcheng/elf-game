@@ -7,7 +7,7 @@ import { wardrobe } from './progress.mjs'
 const $ = id => document.getElementById(id)
 const params = new URLSearchParams(location.search)
 const live = params.get('live') === '1'
-const player = wardrobe()
+const player = wardrobe({ live })
 const band = music($('sound'))
 const panel = $('panel')
 const looks = [...document.querySelectorAll('[data-look]')]
@@ -127,11 +127,12 @@ function transition(view) {
     lastReward = result.round
     panel.close()
     const unlock = !player.unlocked(2)
-    player.award(result)
-    const reward = result.bells ? '+' + result.bells + ' ' + plural(result.bells) : 'Shift complete'
-    hint(reward + (unlock ? ' · Snow Queen unlocked!' : ' for the team!'))
-    band.jingle(74, 78, 81, 86, 91)
-    scene.celebrate()
+    if (player.award(result)) {
+      const reward = result.bells ? '+' + result.bells + ' ' + plural(result.bells) : 'Shift complete'
+      hint(reward + (unlock ? ' · Snow Queen unlocked!' : ' for the team!'))
+      band.jingle(74, 78, 81, 86, 91)
+      scene.celebrate()
+    }
   }
   if (state === 'queued') {
     band.jingle(74, 79)
@@ -174,28 +175,30 @@ function update() {
   const line = total + (total === 1 ? ' elf' : ' elves') + ' in line'
   const when = at => at > ms ? 'in ' + seconds(at) : 'soon'
   const eta = when(view.turnAt)
+  const waiting = live && total < 2
+  const startText = waiting ? queued ? 'Waiting for one more elf' : 'Two elves start a shift' :
+    queued ? 'Your turn ' + eta + (view.turnAt !== nextStart ? ' · Next ' + when(nextStart) : '') :
+    (live ? 'Next shift ' : 'Simulated shift ') + when(nextStart)
   $('status').textContent = playing ? 'Packing gifts…' : connecting ? 'Finding the warehouse…' :
     away ? 'Offline' : queued ? position : result ? 'Welcome back!' : line
-  $('clock').textContent = playing ? 'Back in ' + seconds(view.endsAt) : connecting || away ? '' : queued ?
-    'Your turn ' + eta + (view.turnAt !== nextStart ? ' · Next ' + when(nextStart) : '') :
-    (live ? 'Next shift ' : 'Simulated shift ') + when(nextStart)
+  $('clock').textContent = playing ? 'Back in ' + seconds(view.endsAt) : connecting || away ? '' : startText
   for (const button of [$('queue'), $('join')]) {
     button.disabled = Boolean(pending)
     button.classList.toggle('leave', queued)
     button.dataset.action = playing ? 'skip' : away ? 'reconnect' : queued ? 'leave' : 'join'
     button.textContent = pending === 'join' ? 'Joining…' : pending === 'leave' ? 'Leaving…' :
       connecting ? 'Connecting…' : playing ? 'Skip to result' : away ? 'Reconnect' :
-      queued ? 'Leave queue' : result ? 'Queue again' : live ? 'Join queue' : 'Join simulated queue'
+      queued ? 'Leave queue' : !live ? 'Join simulated queue' : result ? 'Queue again' : 'Join queue'
   }
 
   $('place').hidden = !queued
-  $('place').textContent = queued ? position + ' · ' + (view.turnAt > ms ? seconds(view.turnAt) : 'Starting soon') : ''
+  $('place').textContent = queued ? position + ' · ' + (waiting ? 'Waiting for a partner' : view.turnAt > ms ? seconds(view.turnAt) : 'Starting soon') : ''
   if (live) {
     const crowd = (active ?? 0) + ' packing · ' + (total ?? 0) + ' in line'
     $('population').textContent = crowd
     $('workers').textContent = crowd
     $('line-title').textContent = queued ? position : 'Warehouse shifts'
-    $('line').textContent = queued ? 'Your turn ' + eta : 'Join the queue to play. Explore until it’s your turn.'
+    $('line').textContent = queued ? startText : 'Join the queue to play. Explore until it’s your turn.'
     return
   }
   if (!$('controls').hidden) {

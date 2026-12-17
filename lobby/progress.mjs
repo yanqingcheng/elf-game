@@ -1,6 +1,6 @@
-const key = 'shipmas-lobby-rehearsal-v1'
-
-export function wardrobe() {
+export function wardrobe({ live = false } = {}) {
+  const key = live ? 'shipmas-lobby-live-v1' : 'shipmas-lobby-rehearsal-v1'
+  let lastRound
   let outfit = 0, bells = 0, jingled = false, finishedShift = false
   const unlocked = look => look === 0 || (look === 1 && jingled) || (look === 2 && finishedShift)
   try {
@@ -9,6 +9,7 @@ export function wardrobe() {
       if (Number.isSafeInteger(saved.bells) && saved.bells > 0) bells = saved.bells
       jingled = saved.jingled === true
       finishedShift = saved.finishedShift === true || bells > 0
+      if (live) lastRound = saved.lastRound
       if (unlocked(saved.outfit)) outfit = saved.outfit
     }
   } catch {
@@ -17,7 +18,7 @@ export function wardrobe() {
 
   function save() {
     try {
-      localStorage.setItem(key, JSON.stringify({ outfit, bells, jingled, finishedShift }))
+      localStorage.setItem(key, JSON.stringify({ outfit, bells, jingled, finishedShift, lastRound }))
     } catch {
       // Progress remains available in this tab.
     }
@@ -37,9 +38,12 @@ export function wardrobe() {
       save()
     },
     award(result) {
+      if (live && lastRound === result.round) return false
+      if (live) lastRound = result.round
       finishedShift = true
       bells += result.bells
       save()
+      return true
     },
   }
 }
