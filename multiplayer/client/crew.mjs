@@ -1,25 +1,20 @@
-import { createBoard } from '../../single-player/board.mjs'
-import { ahead, directions, obstruction } from '../../shared/warehouse.mjs'
+import { createBoard, createBoardArt } from '../../single-player/board.mjs'
+import * as warehouse from '../../shared/warehouse.mjs'
+import * as full from '../../shared/full.mjs'
 
+const { ahead, directions } = warehouse
 const colours = ['#b3272c','#1557a2','#982082','#16715b','#6c36a1','#a95006','#097485','#784830']
 const center = n => (n+.5)*160
-const art = { down:0, left:1, right:1, up:2, bear:3, train:4, red:6, blue:7 }
 
-export function crew(canvas, sprites, stations, poses) {
-  const floor = createBoard(canvas, sprites, stations, poses)
+export function crew(canvas, sprites, stations, poses, { length = 'short', extras } = {}) {
+  const { BOARD, obstruction } = length === 'full' ? full : warehouse
+  const floor = createBoard(canvas, sprites, stations, poses, { board: BOARD, extras })
   const ctx = canvas.getContext('2d')
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const { giftIcon, elfIcon } = createBoardArt(ctx, { sprites, stations, poses, extras, reduced })
   const motion = new Map()
   const parcels = new Map()
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   let events = [], view
-  function sprite(sheet, i, x, y, size, flip) {
-    const w = sheet.naturalWidth / 3
-    ctx.save()
-    ctx.translate(x,y)
-    if (flip) ctx.scale(-1,1)
-    ctx.drawImage(sheet, i%3*w, Math.floor(i/3)*w, w,w, -size/2,-size/2,size,size)
-    ctx.restore()
-  }
   function predict({seat,action}) {
     const elf = view?.elves.find(e => e.seat === seat)
     if (!elf || !Object.hasOwn(directions, action)) return
@@ -53,7 +48,7 @@ export function crew(canvas, sprites, stations, poses) {
     for (const elf of view.elves) {
       const self = elf.seat === view.elf.seat
       const move = motion.get(elf.seat)
-      const t = !move || reduced ? 1 : Math.min(1,(now-move.at)/195)
+      const t = !move || reduced.matches ? 1 : Math.min(1,(now-move.at)/195)
       const x = center(elf.x + ((move?.x ?? elf.x)-elf.x)*(1-t)**2)
       const y = center(elf.y + ((move?.y ?? elf.y)-elf.y)*(1-t)**2)
       const lift = Math.sin(t*Math.PI) * 16
@@ -64,14 +59,14 @@ export function crew(canvas, sprites, stations, poses) {
         ctx.strokeStyle = colours[elf.seat]
         ctx.lineWidth = 8
         ctx.stroke()
-        const running = t < .8
-        const pose = elf.held ? (running ? 6 : 3) : 0
-        const size = elf.held && y<125 ? 99 : 140
-        sprite(running || elf.held ? poses : sprites, pose+art[elf.facing],x,y+62-size*.47-lift,size,elf.facing==='left')
+        const tuck = elf.held ? Math.max(0, (180-y)/100) : 0
+        const size = 140 - 41*tuck
+        elfIcon(elf,t < .8,x,y+62-size*.47-lift,size)
         if (elf.held) {
-          const parcel = { art:elf.held.paper || elf.held.toy, x, y:Math.max(38,y-85-lift) }
+          const box = 92 - 16*tuck
+          const parcel = { art:elf.held.paper || elf.held.toy, x, y:Math.max(box/2,y-85-lift) }
           parcels.set(elf.seat, parcel)
-          sprite(sprites,art[parcel.art],parcel.x,parcel.y,92)
+          giftIcon(parcel.art,parcel.x,parcel.y,box)
         }
       }
       ctx.beginPath()

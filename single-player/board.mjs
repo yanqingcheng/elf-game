@@ -59,15 +59,7 @@ function floor(canvas, BOARD) {
   return ice
 }
 
-export function createBoard(canvas, sprites, stations, poses, { board:BOARD = workshop, extras } = {}) {
-  const bays = BOARD.bays ?? [BOARD.bay]
-  const fixtures = [...BOARD.stations, BOARD.factory, ...bays]
-  const width = unit * BOARD.width, height = unit * BOARD.height
-  if (canvas.width !== width) canvas.width = width
-  if (canvas.height !== height) canvas.height = height
-  const ctx = canvas.getContext('2d')
-  const ice = floor(canvas, BOARD)
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+export function createBoardArt(ctx, { sprites, stations, poses, extras, reduced }) {
   function icon(sheet, index, x, y, size, flip = false, rotation = 0) {
     const columns = sheet === stations ? 2 : 3
     const cell = sheet.naturalWidth / columns
@@ -86,6 +78,24 @@ export function createBoard(canvas, sprites, stations, poses, { board:BOARD = wo
     if (Object.hasOwn(extra, art)) icon(extras, extra[art], ...args)
     else icon(sprites, sprite[art], ...args)
   }
+  function elfIcon(elf, running, x, y, size) {
+    const pose = elf.held ? (running ? 6 : 3) : 0
+    const sheet = running || elf.held ? poses : sprites
+    icon(sheet, pose + sprite[elf.facing], x, y, size, elf.facing === 'left')
+  }
+  return { icon, giftIcon, elfIcon }
+}
+
+export function createBoard(canvas, sprites, stations, poses, { board:BOARD = workshop, extras } = {}) {
+  const bays = BOARD.bays ?? [BOARD.bay]
+  const fixtures = [...BOARD.stations, BOARD.factory, ...bays]
+  const width = unit * BOARD.width, height = unit * BOARD.height
+  if (canvas.width !== width) canvas.width = width
+  if (canvas.height !== height) canvas.height = height
+  const ctx = canvas.getContext('2d')
+  const ice = floor(canvas, BOARD)
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const { icon, giftIcon, elfIcon } = createBoardArt(ctx, { sprites, stations, poses, extras, reduced })
   function shadow(x, y, radius) {
     ctx.beginPath()
     ctx.ellipse(x, y, radius, radius * .26, 0, 0, Math.PI * 2)
@@ -243,8 +253,6 @@ export function createBoard(canvas, sprites, stations, poses, { board:BOARD = wo
     const x = center(elf.x) + dx * offset, y = center(elf.y) + dy * offset
     const hop = Math.sin(step * Math.PI)
     const running = step < .79
-    const pose = elf.held ? (running ? 6 : 3) : 0
-    const sheet = running || elf.held ? poses : sprites
     // Plant the boots at the same height across poses. Tuck under the eaves
     // on the top row so the box never covers the elf's face or leaves the board.
     const tuck = elf.held ? Math.max(0, 1 - (y - 80) / 100) : 0
@@ -264,7 +272,7 @@ export function createBoard(canvas, sprites, stations, poses, { board:BOARD = wo
       ctx.lineWidth = frame.open ? 8 : 4
       ctx.stroke()
     }
-    icon(sheet, pose + sprite[elf.facing], x, feet - size * .45, size, elf.facing === 'left')
+    elfIcon(elf, running, x, feet - size * .45, size)
 
     carried = null
     if (elf.held) {
